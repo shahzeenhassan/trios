@@ -23,7 +23,7 @@ u64 call_virt(Obj*,const char*name,const char*sig,int n,u64 a,u64 b); void check
 Obj*box_int(i32); char*jstr(Obj*);
 u8*zip_get(const char*name,u64*n); int dex_load(const u8*,u64);
 // resources
-typedef struct{u16 type;u32 data;}Res; int res_get(u32 id,Res*); const char*res_str(u32 idx); const char*res_string(u32 id);
+typedef struct{u16 type,dens;u32 data;}Res; int res_get(u32 id,Res*); int res_name(u32 id,char*type,char*name); u32 res_id(const char*type,const char*name); const char*man_find(const char*tag,const char*attr,const char*cls,u32*rid); const char*res_str(u32 idx); const char*res_string(u32 id);
 typedef struct{const char*name;const char*str;u8 type;u32 data,id;}Attr;
 typedef struct{u8*d;u64 n,p;char**sp;u32 ns;const u8*rm;u32 rn;const char*name;Attr at[64];int na;}Xml; int xml_open(Xml*,u8*,u64); int xml_next(Xml*); // 1 start, 2 end, 0 eof
 #define UTF(o) ((u16*)(o)->f)
