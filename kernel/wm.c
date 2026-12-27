@@ -42,7 +42,8 @@ void icon_draw(Surf*s,int x,int y,int k,const char*name,u32 ink,int sel){ // 92x
     g_text(s,x+46-g_textw(b,F_UI,-1)/2,y+62,b,ink,F_UI);}
 static int icon_sel=-1;static u64 icon_t;
 static int icon_pos(int n,int*x,int*y){int rows=(sh-BAR-30)/96;*x=18+n/rows*100;*y=18+n%rows*96;return 1;}
-static File*icon_at(int mx,int my,int*idx){int n=0;for(int i=0;i<256;i++)if(files[i].used){int x,y;icon_pos(n,&x,&y);if(mx>=x&&mx<x+92&&my>=y&&my<y+88){*idx=n;return &files[i];}n++;}*idx=-1;return 0;}
+static int vis(int i){return files[i].used&&files[i].name[0]!='~';} // "~" files belong to apps
+static File*icon_at(int mx,int my,int*idx){int n=0;for(int i=0;i<256;i++)if(vis(i)){int x,y;icon_pos(n,&x,&y);if(mx>=x&&mx<x+92&&my>=y&&my<y+88){*idx=n;return &files[i];}n++;}*idx=-1;return 0;}
 
 // ---- compositor
 static const char*mitems[]={"About TriOS","Close front app","Restart","Shut down"};
@@ -53,7 +54,7 @@ static void mkwall(void){Surf w;g_init(&w,wall,sw,sh);for(int y=0;y<sh;y++){int 
     const char*t="TriOS";g_text(&w,sw/2-g_textw(t,F_HUGE,-1)/2,sh/2+190,t,0xE6EDF0,F_HUGE);}
 static void compose(void){
     for(int j=S.cy0;j<S.cy1;j++)memcpy(back+j*sw+S.cx0,wall+j*sw+S.cx0,(S.cx1-S.cx0)*4);int n=0;
-    for(int i=0;i<256;i++)if(files[i].used){int x,y;icon_pos(n,&x,&y);icon_draw(&S,x,y,kind_of(&files[i]),strcmp(files[i].name,"Browser.web")?files[i].name:"Browser",0xFFFFFF,n==icon_sel);n++;}
+    for(int i=0;i<256;i++)if(vis(i)){int x,y;icon_pos(n,&x,&y);icon_draw(&S,x,y,kind_of(&files[i]),strcmp(files[i].name,"Browser.web")?files[i].name:"Browser",0xFFFFFF,n==icon_sel);n++;}
     Win*tw=top();
     for(Win*w=zlist;w;w=w->next){if(w->hidden)continue;int f=w==tw;
         g_fill(&S,w->x+3,w->y-TITLE+4,w->w,w->h+TITLE,0x101820);
@@ -86,7 +87,7 @@ static void key(int sc,int down,int ext){
     if(sc==0x1D)vk=0x11;if(sc==0x2A||sc==0x36)vk=0x10;if(sc==0x38)vk=0x12;
     if(ctrl&&(ch|32)>='a'&&(ch|32)<='z')ch&=31;
     Win*w=top();if(w&&(vk||ch))post(w,(Event){down?EV_KEY:EV_KEYUP,shift,ctrl,down?ch:0,vk});}
-static void about(void*a){(void)a;char b[500];ksnprintf(b,500,"TriOS 2.0\n\nA hobby operating system written from scratch: its own boot loader, kernel, desktop, and loaders for Windows .exe, Android .apk and macOS .dmg files.\n\nMemory in use: %lld KB kernel, %lld MB free for apps\nUp for %lld seconds",heap_used()/1024,pages_free()/256,ticks/1000);msgbox("About TriOS",b,0);}
+static void about(void*a){(void)a;char b[500];ksnprintf(b,500,"TriOS 3.0\n\nA hobby operating system written from scratch: its own boot loader, kernel, desktop, and loaders for Windows .exe, Android .apk and macOS .dmg files.\n\nMemory in use: %lld KB kernel, %lld MB free for apps\nUp for %lld seconds",heap_used()/1024,pages_free()/256,ticks/1000);msgbox("About TriOS",b,0);}
 static void reboot(void){outb(0x64,0xFE);struct{u16 l;u64 b;}PACKED z={0,0};asm volatile("lidt %0; int3"::"m"(z));}
 static void poweroff(void){outw(0x604,0x2000);outw(0x4004,0x3400);outw(0xB004,0x2000);g_init(&S,back,sw,sh);g_fill(&S,0,0,sw,sh,0);const char*t="It is now safe to turn off your computer.";g_text(&S,(sw-g_textw(t,F_BIG,-1))/2,sh/2,t,0xFFFFFF,F_BIG);blit_rect(0,0,sw,sh);for(;;)asm("cli;hlt");}
 static void ask_close(Win*w){if(w->closing||(w->con&&w->task->app)){Task*t=w->task;if(t!=cur&&t->app)task_kill(t);return;}w->closing=1;post(w,(Event){EV_CLOSE});}

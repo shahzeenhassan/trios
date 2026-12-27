@@ -94,13 +94,14 @@ Task *task_new(const char*name,void(*fn)(void*),void*arg,int app){
         Task*c=cur;cur=&tasks[0];t->kstack=kmalloc(512*1024);cur=c;t->top_ksp=((u64)t->kstack+512*1024)&~15ull;up*s=(up*)t->top_ksp;*--s=0;*--s=(up)task_tramp;for(int k=0;k<W(4,6);k++)*--s=0;t->rsp=(u64)s;t->state=T_READY;return t;}
     return 0;}
 void task_kill(Task*t){ // t must not be running
+    if(!t->grp)for(int i=1;i<32;i++)if(&tasks[i]!=cur&&tasks[i].kstack&&tasks[i].grp==t->id)task_kill(&tasks[i]);
     wm_drop_task(t);if(t->cr3)free_tables(t->cr3,4,2);heap_free_owner(t->id);kfree(t->kstack);t->kstack=0;t->cr3=0;t->state=T_FREE;klog("[%s] closed; kernel heap %lld KB, app pages free %lld\n",t->name,heap_used()/1024,pages_free());}
 static Task*dead;
 void reap(void){if(dead){Task*t=dead;dead=0;task_kill(t);}}
 void task_exit(void){while(dead)yield();dead=cur;cur->state=T_FREE;schedule();for(;;);}
 void app_die(const char*f,...){char b[512];va_list ap;va_start(ap,f);VA v=KVA(ap);vfmt(b,sizeof b,f,&v);va_end(ap);klog("[%s] died: %s\n",cur->name,b);
     if(!cur->app)for(;;)asm("cli;hlt");
-    char t[80];ksnprintf(t,80,"%s stopped",cur->name);msgbox(t,b,0);task_exit();}
+    char t[80];ksnprintf(t,80,"%s stopped",cur->name);msgbox(t,b,0);if(cur->grp){Task*m=&tasks[cur->grp];cur->grp=0;cur->app=1;task_kill(m);}task_exit();}
 
 // ---- callbacks into ring 3
 u64 call_user(u64 fn,int n,const u64*a){

@@ -69,7 +69,7 @@ typedef struct Task {
     void (*fn)(void*); void *arg;
     Vma *vmas; u64 cb_sp; Regs *ur; Fx *ufx;
     u64 uheap, uheap_end, ufreelist[40], vnext; void *os; int os_kind;   // 1 = win, 2 = mac
-    Win *con; u64 cputicks;
+    Win *con; u64 cputicks; int grp; void *thr;
 } Task;
 extern Task tasks[32], *cur; extern volatile u64 ticks;   // 1000 Hz
 #define UMIN W(0x10000ull,0x100000000ull)
