@@ -3,7 +3,7 @@
 # reach into each other the way Android's own (hidden) internals do.
 import sys,os,re
 out=sys.argv[1]
-AND="import java.util.*;import android.app.*;import android.content.*;import android.content.res.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.util.*;import android.view.*;import android.widget.*;import trios.*;import java.util.concurrent.Executor;import android.content.pm.*;import android.text.*;import android.animation.*;import android.view.animation.*;\n"
+AND="import java.util.*;import android.app.*;import android.content.*;import android.content.res.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.util.*;import android.view.*;import android.widget.*;import trios.*;import java.util.concurrent.Executor;import android.content.pm.*;import android.text.*;import android.animation.*;import android.view.animation.*;import java.lang.reflect.*;\n"
 ACC={'public','private','protected'}
 ANON=re.compile(r'new\s+[\w.$]+\s*(<[^(){};]*>)?\s*\((?:[^()]|\([^()]*\))*\)\s*$')
 def publicize(s):
@@ -16,7 +16,8 @@ def publicize(s):
         if not m:return j,''
         w=re.match(r'\w+',s[j:]);w=w.group(0) if w else ''
         if w in ACC:return j,''
-        if stack and len(stack[-1])>1 and stack[-1][1]==w and re.match(r'\w+\s*\(',s[j:]):return j,''
+        w2=re.match(r'[\w$]+',s[j:]);w2=w2.group(0) if w2 else ''
+        if stack and len(stack[-1])>1 and stack[-1][1]==w2 and re.match(r'[\w$]+\s*\(',s[j:]):return j,''
         if w=='static':
             k=j+6
             while k<n and s[k] in ' \t\r\n':k+=1
@@ -38,7 +39,7 @@ def publicize(s):
             if re.search(r'\b(class|interface|enum)\b',seg) and not re.search(r'[=(]',seg.split('class')[-1] if 'class' in seg else ''):kind='class'
             elif ANON.search(seg):kind='class'
             if kind=='class' and re.search(r'\benum\b',seg):kind='enum'
-            en=re.search(r'\benum\s+(\w+)',seg)
+            en=re.search(r'\benum\s+([\w$]+)',seg)
             stack.append((kind,en.group(1)) if en else (kind,));o.append(c);i+=1;seg_start=i
             if kind=='class':
                 j,ins=at_member(i);o.append(s[i:j]+ins);i=j;seg_start=i
@@ -61,10 +62,10 @@ for f in sys.argv[2:]:
     cur=None;buf=[]
     def flush():
         if not cur:return
-        pk=os.path.dirname(cur).replace('/','.');dst=os.path.join(out,cur+'.java');os.makedirs(os.path.dirname(dst),exist_ok=True)
+        pk=os.path.dirname(cur).replace('/','.');dst=os.path.join(out+('2' if '$' in cur else ''),cur+'.java');os.makedirs(os.path.dirname(dst),exist_ok=True)
         body="".join(buf).strip()
         if not re.match(r'(public|private|protected)\b',body):body='public '+body
-        imp="" if pk.startswith('java') else AND
+        imp="import java.util.*;import trios.*;\n" if pk.startswith('java') else AND
         body=re.sub(r'\bprotected\b','public',body)
         open(dst,'w').write("package %s;\n%s%s\n"%(pk,imp,publicize(body)))
     for line in open(f,encoding='utf-8'):

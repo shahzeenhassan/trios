@@ -125,7 +125,7 @@ public class ConcurrentLinkedDeque<E> extends java.util.LinkedList<E>{}
 //@java/util/concurrent/CopyOnWriteArrayList
 public class CopyOnWriteArrayList<E> extends java.util.ArrayList<E>{public CopyOnWriteArrayList(){}public CopyOnWriteArrayList(java.util.Collection<? extends E> c){super(c);}public java.util.Iterator<E> iterator(){return new java.util.ArrayList<E>(this).listIterator(0);}public boolean addIfAbsent(E e){if(contains(e))return false;return add(e);}}
 //@java/util/concurrent/CopyOnWriteArraySet
-public class CopyOnWriteArraySet<E> extends java.util.LinkedHashSet<E>{public java.util.Iterator<E> iterator(){return new java.util.ArrayList<E>(this).iterator();}}
+public class CopyOnWriteArraySet<E> extends java.util.LinkedHashSet<E>{public CopyOnWriteArraySet(){}public CopyOnWriteArraySet(java.util.Collection<? extends E> c){super(c);}public java.util.Iterator<E> iterator(){final java.util.ArrayList<E> l=new java.util.ArrayList<E>(m.keySet());return new java.util.Iterator<E>(){int i;public boolean hasNext(){return i<l.size();}public E next(){return l.get(i++);}public void remove(){CopyOnWriteArraySet.this.remove(l.get(i-1));}};}public Object[] toArray(){return m.keySet().toArray();}}
 //@java/util/concurrent/ConcurrentMap
 public interface ConcurrentMap<K,V> extends java.util.Map<K,V>{}
 //@java/util/concurrent/ConcurrentHashMap

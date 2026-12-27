@@ -7,7 +7,7 @@ typedef struct Fld{const char*name,*type;struct Cls*cls;int slot,stat;}Fld;
 typedef struct Cls{const char*desc;struct Cls*super,*next,*elem;struct Dex*dex;const u8*def;struct Cls**ifc;int nifc;Fld*fl;int nf;Meth*me;int nm;int nslots,state,builtin;u64*st;int nst;Obj*mirror;Meth*nat;}Cls;
 typedef struct{Meth*m;Cls*vc;Meth*vm;const char*sig,*sh;}MRef;
 typedef struct Dex{const u8*d;u64 n;u32 ns,nt,np,nfl,nm,nc;const u32*sid,*tid,*pid;const u8*fid,*mid,*cid;Obj**strs;Cls**types;Fld**flds;MRef*mrefs;struct Dex*next;}Dex;
-typedef struct Thr{u64*vs;u64 sp;int depth,budget;Obj*exc,*jt;Task*task;}Thr;
+typedef struct Thr{u64*vs;u64 sp;int depth,budget;Obj*exc,*jt;Task*task;Meth*fr[648];char trace[700];Obj*traced;}Thr;
 typedef struct{Obj*o;Task*own;int cnt,wait;u32 seq;}Mon;
 #define TH ((Thr*)cur->thr)
 typedef struct{Obj*objs;u64 bytes,limit,nobj;Cls*hash[1024];Dex*dexes;Thr*thr[24];Mon mon[64];Obj*small[256];
