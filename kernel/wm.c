@@ -87,7 +87,7 @@ static void key(int sc,int down,int ext){
     if(sc==0x1D)vk=0x11;if(sc==0x2A||sc==0x36)vk=0x10;if(sc==0x38)vk=0x12;
     if(ctrl&&(ch|32)>='a'&&(ch|32)<='z')ch&=31;
     Win*w=top();if(w&&(vk||ch))post(w,(Event){down?EV_KEY:EV_KEYUP,shift,ctrl,down?ch:0,vk});}
-static void about(void*a){(void)a;char b[500];ksnprintf(b,500,"TriOS 2.0\n\nA hobby operating system written from scratch: its own boot loader, kernel, desktop, and loaders for Windows .exe, Android .apk and macOS .dmg files.\n\nMemory in use: %lld KB kernel, %lld MB free for apps\nUp for %lld seconds",heap_used()/1024,pages_free()/256,ticks/1000);msgbox("About TriOS",b,0);}
+static void about(void*a){(void)a;char b[500];ksnprintf(b,500,"TriOS 3.0\n\nA hobby operating system written from scratch: its own boot loader, kernel, desktop, and loaders for Windows .exe, Android .apk and macOS .dmg files.\n\nMemory in use: %lld KB kernel, %lld MB free for apps\nUp for %lld seconds",heap_used()/1024,pages_free()/256,ticks/1000);msgbox("About TriOS",b,0);}
 static void reboot(void){outb(0x64,0xFE);struct{u16 l;u64 b;}PACKED z={0,0};asm volatile("lidt %0; int3"::"m"(z));}
 static void poweroff(void){outw(0x604,0x2000);outw(0x4004,0x3400);outw(0xB004,0x2000);g_init(&S,back,sw,sh);g_fill(&S,0,0,sw,sh,0);const char*t="It is now safe to turn off your computer.";g_text(&S,(sw-g_textw(t,F_BIG,-1))/2,sh/2,t,0xFFFFFF,F_BIG);blit_rect(0,0,sw,sh);for(;;)asm("cli;hlt");}
 static void ask_close(Win*w){if(w->closing||(w->con&&w->task->app)){Task*t=w->task;if(t!=cur&&t->app)task_kill(t);return;}w->closing=1;post(w,(Event){EV_CLOSE});}
