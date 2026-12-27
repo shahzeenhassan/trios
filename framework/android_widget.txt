@@ -86,8 +86,6 @@ public abstract class DataSetObserver{public void onChanged(){}public void onInv
 public abstract class Observable<T>{protected final ArrayList<T> mObservers=new ArrayList<T>();public void registerObserver(T o){if(o==null)throw new IllegalArgumentException("The observer is null.");if(!mObservers.contains(o))mObservers.add(o);}public void unregisterObserver(T o){mObservers.remove(o);}public void unregisterAll(){mObservers.clear();}}
 //@android/database/DataSetObservable
 public class DataSetObservable extends Observable<DataSetObserver>{public void notifyChanged(){for(DataSetObserver o:new ArrayList<DataSetObserver>(mObservers))o.onChanged();}public void notifyInvalidated(){for(DataSetObserver o:new ArrayList<DataSetObserver>(mObservers))o.onInvalidated();}}
-//@android/database/ContentObserver
-public abstract class ContentObserver{public ContentObserver(Handler h){}public boolean deliverSelfNotifications(){return false;}public void onChange(boolean s){}public void onChange(boolean s,android.net.Uri u){onChange(s);}public final void dispatchChange(boolean s){onChange(s);}}
 //@trios/Lists
 public final class Lists{static TextView firstText(View v){if(v instanceof TextView)return (TextView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){TextView t=firstText(g.getChildAt(i));if(t!=null)return t;}}return null;}}
 //@android/widget/AdapterView

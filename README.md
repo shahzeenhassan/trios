@@ -39,7 +39,7 @@ Programs run only if every system function they call exists in TriOS. When one i
 | | Works | Does not |
 |---|---|---|
 | `.exe` | 64-bit console and simple window programs (C runtime, kernel32, user32, gdi32 subsets) | 32-bit, .NET, DirectX/OpenGL, installers, threads, C++ exceptions, networking, sound |
-| `.apk` | Java apps: XML layouts, lists, grids, spinners, dialogs, menus, settings screens, fragments, Canvas drawing, pictures, threads, timers, reflection. 23 of 30 tested F-Droid apps open | Native `.so` code (most big games, e.g. Geometry Dash), OpenGL, WebView, SQLite databases, annotations, AppCompat/Compose/Play Services, sound, networking |
+| `.apk` | Java apps: XML layouts, lists, grids, spinners, dialogs, menus, settings screens, fragments, Canvas drawing, pictures, threads, timers, reflection, SQLite databases (including Room), content providers, zip and gzip files. 24 of 30 tested F-Droid apps open | Native `.so` code (most big games, e.g. Geometry Dash), OpenGL, WebView, full-text search and window functions in SQL, annotations, AppCompat/Compose/Play Services, sound, networking |
 | `.dmg` | HFS+ images (raw, zlib, bzip2, ADC); Intel command-line programs and simple AppKit apps built in code | APFS, LZFSE/LZMA images, Apple Silicon-only programs, `.nib`/storyboard interfaces, Swift, most frameworks |
 
 Files are held in memory: anything a program saves is gone after power-off.
@@ -66,6 +66,7 @@ Network cards that work: Intel PRO/1000, AMD PCnet, Realtek 8139, NE2000 (Realte
 | `kernel/dmg.c`, `mac.c` | Disk images, HFS+, Mach-O loader, Objective-C runtime, AppKit subset |
 | `kernel/apk.c`, `dex.c`, `android.c` | APK reader, Dalvik interpreter, core Java and Android classes in C |
 | `framework/*.txt` | TriOS's own Java and Android library (built into `kernel/framework.dex` by `framework/build.sh`) |
+| `framework/sql_engine.txt` | TriOS's own SQL database engine, used by Android's `SQLiteDatabase`; it also reads database files made by SQLite |
 | `samples/`, `tests/` | Source of the demo apps and the conformance programs |
 
 To support more programs, add functions to the tables at the end of `exe.c`, `mac.c` and `android.c`, or to the Java library in `framework/`. `python3 -I tools/apkcheck.py app.apk` lists what an app needs that TriOS lacks.

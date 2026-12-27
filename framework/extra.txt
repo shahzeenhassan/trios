@@ -125,7 +125,23 @@ public class LongBuffer extends Buffer{long[] a;ByteBuffer b;LongBuffer(long[] x
 //@java/nio/DoubleBuffer
 public class DoubleBuffer extends Buffer{double[] a;ByteBuffer b;DoubleBuffer(double[] x,int c){super(c);a=x;}DoubleBuffer(ByteBuffer y,int s){super(y.remaining()/s);b=y;}public static DoubleBuffer allocate(int n){return new DoubleBuffer(new double[n],n);}public static DoubleBuffer wrap(double[] x){return new DoubleBuffer(x,x.length);}public double[] array(){return a;}double g(int i){return a!=null?a[i]:b.getDouble(8*i);}void s(int i,double v){if(a!=null)a[i]=v;else b.putDouble(8*i,v);}public double get(){return g(nx(1));}public double get(int i){return g(ck(i,1));}public DoubleBuffer put(double v){s(np(1),v);return this;}public DoubleBuffer put(int i,double v){s(ck(i,1),v);return this;}public DoubleBuffer flip(){super.flip();return this;}public DoubleBuffer position(int p){super.position(p);return this;}}
 //@java/nio/channels/FileChannel
-public abstract class FileChannel implements java.io.Closeable{public abstract long size()throws java.io.IOException;}
+public abstract class FileChannel implements java.io.Closeable{public static class MapMode{public static final MapMode READ_ONLY=new MapMode(),READ_WRITE=new MapMode(),PRIVATE=new MapMode();}protected FileChannel(){}boolean open=true;
+ public abstract long size()throws java.io.IOException;public abstract long position()throws java.io.IOException;public abstract FileChannel position(long p)throws java.io.IOException;public abstract int read(java.nio.ByteBuffer b)throws java.io.IOException;public abstract int write(java.nio.ByteBuffer b)throws java.io.IOException;
+ public int read(java.nio.ByteBuffer b,long p)throws java.io.IOException{long k=position();position(p);int n=read(b);position(k);return n;}public int write(java.nio.ByteBuffer b,long p)throws java.io.IOException{long k=position();position(p);int n=write(b);position(k);return n;}
+ public FileChannel truncate(long n)throws java.io.IOException{return this;}public void force(boolean m)throws java.io.IOException{}
+ public FileLock lock()throws java.io.IOException{return lock(0,Long.MAX_VALUE,false);}public FileLock lock(long p,long n,boolean sh)throws java.io.IOException{return new FileLock(this,p,n,sh){};}
+ public FileLock tryLock()throws java.io.IOException{return tryLock(0,Long.MAX_VALUE,false);}public FileLock tryLock(long p,long n,boolean sh)throws java.io.IOException{return lock(p,n,sh);}
+ public long transferTo(long p,long n,java.nio.channels.WritableByteChannel t)throws java.io.IOException{throw new java.io.IOException("not supported");}public long transferFrom(java.nio.channels.ReadableByteChannel s,long p,long n)throws java.io.IOException{throw new java.io.IOException("not supported");}
+ public final boolean isOpen(){return open;}public final void close()throws java.io.IOException{open=false;}
+ // the channel of a TriOS file stream (whose bytes are held in memory)
+ public static FileChannel of(final Object st){return new FileChannel(){long pos;
+  public long size(){if(st instanceof java.io.FileInputStream)return ((java.io.ByteArrayInputStream)st).count;return ((java.io.ByteArrayOutputStream)st).size();}
+  public long position(){return pos;}public FileChannel position(long p){pos=p;return this;}
+  public int read(java.nio.ByteBuffer b){if(!(st instanceof java.io.FileInputStream))throw new java.nio.channels.NonReadableChannelException();java.io.ByteArrayInputStream i=(java.io.ByteArrayInputStream)st;int n=(int)Math.min(b.remaining(),i.count-pos);if(n<=0)return -1;b.put(i.buf,(int)pos,n);pos+=n;return n;}
+  public int write(java.nio.ByteBuffer b){if(!(st instanceof java.io.ByteArrayOutputStream))throw new java.nio.channels.NonWritableChannelException();int n=b.remaining();byte[] t=new byte[n];b.get(t,0,n);((java.io.ByteArrayOutputStream)st).write(t,0,n);pos+=n;return n;}};}}
+//@java/nio/channels/FileLock
+public abstract class FileLock implements AutoCloseable{final FileChannel ch;final long p,n;final boolean sh;boolean valid=true;protected FileLock(FileChannel c,long p,long n,boolean s){ch=c;this.p=p;this.n=n;sh=s;}
+ public final FileChannel channel(){return ch;}public final long position(){return p;}public final long size(){return n;}public final boolean isShared(){return sh;}public final boolean overlaps(long a,long b){return a+b>p&&p+n>a;}public boolean isValid(){return valid&&ch.isOpen();}public void release()throws java.io.IOException{valid=false;}public final void close()throws java.io.IOException{release();}public final String toString(){return "FileLock["+p+":"+n+(sh?" shared":" exclusive")+"]";}}
 //@java/nio/charset/CharsetDecoder
 public abstract class CharsetDecoder{}
 //@java/nio/charset/CharsetEncoder

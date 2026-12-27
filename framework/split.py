@@ -12,6 +12,9 @@ def publicize(s):
         # i: index right after ; { } in a class body; returns text to insert
         j=i
         while j<n and s[j] in ' \t\r\n':j+=1
+        while s.startswith('//',j):
+            e=s.find('\n',j);j=n if e<0 else e
+            while j<n and s[j] in ' \t\r\n':j+=1
         m=re.match(r'[A-Za-z_<]',s[j:j+1])
         if not m:return j,''
         w=re.match(r'\w+',s[j:]);w=w.group(0) if w else ''
@@ -64,8 +67,11 @@ for f in sys.argv[2:]:
         if not cur:return
         pk=os.path.dirname(cur).replace('/','.');dst=os.path.join(out+('2' if '$' in cur else ''),cur+'.java');os.makedirs(os.path.dirname(dst),exist_ok=True)
         body="".join(buf).strip()
+        hoist=''
+        while body.startswith('import '):
+            e=body.index(';')+1;hoist+=body[:e];body=body[e:].strip()
         if not re.match(r'(public|private|protected)\b',body):body='public '+body
-        imp="import java.util.*;import trios.*;\n" if pk.startswith('java') else AND
+        imp=("import java.util.*;import trios.*;\n" if pk.startswith('java') else AND)+hoist+"\n"
         body=re.sub(r'\bprotected\b','public',body)
         open(dst,'w').write("package %s;\n%s%s\n"%(pk,imp,publicize(body)))
     for line in open(f,encoding='utf-8'):

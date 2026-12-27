@@ -7,6 +7,10 @@ x86_64-w64-mingw32-g++ -O2 -s -static -o $O/cpp.exe conf/cpp.cpp & b=$!
  javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar:$SDK_BT/core-lambda-stubs.jar -d $O/cls java/src/t/Main.java 2>&1 | grep -A3 'error:' || true
  ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/dex $(find $O/cls -name '*.class')
  cd $O/dex; python3 -c "import zipfile;z=zipfile.ZipFile('../java.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')") & c=$!
-r=0; for p in $a $b $c; do wait $p || r=1; done
+(mkdir -p $O/dbc $O/dbd; $SDK_BT/aapt2 link -o $O/db.apk -I $SDK_PL/android.jar --manifest db/AndroidManifest.xml
+ javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar:$SDK_BT/core-lambda-stubs.jar -d $O/dbc db/src/t/Db.java 2>&1 | grep -A3 'error:' || true
+ ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/dbd $(find $O/dbc -name '*.class')
+ cd $O/dbd; python3 -c "import zipfile;z=zipfile.ZipFile('../db.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')") & d=$!
+r=0; for p in $a $b $c $d; do wait $p || r=1; done
 P=../build/tests32; mkdir -p $P; for x in crt crash spin; do i686-w64-mingw32-gcc -O1 -w -o $P/$x.exe conf/$x.c; done; i686-w64-mingw32-g++ -O2 -s -static -o $P/cpp.exe conf/cpp.cpp # for trios-32.iso
 S=../build/samples/dmg; for m in bzip2 raw; do python3 ../tools/mkdmg.py $S Spending $O/$m.dmg $m; done; ls $O; exit $r

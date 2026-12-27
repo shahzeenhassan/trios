@@ -1,0 +1,151 @@
+// java.util.zip, written for TriOS: decompression uses the kernel's own DEFLATE decoder (N.inflate); compression writes stored DEFLATE blocks.
+//@java/util/zip/DataFormatException
+public class DataFormatException extends Exception{public DataFormatException(){}public DataFormatException(String s){super(s);}}
+//@java/util/zip/ZipException
+public class ZipException extends java.io.IOException{public ZipException(){}public ZipException(String s){super(s);}}
+//@java/util/zip/Adler32
+public class Adler32 implements Checksum{int a=1,b=0;public Adler32(){}public void update(int x){a=(a+(x&255))%65521;b=(b+a)%65521;}public void update(byte[] d,int o,int n){int x=a,y=b;for(int i=o,e=o+n;i<e;){int k=Math.min(e,i+3800);for(;i<k;i++){x+=d[i]&255;y+=x;}x%=65521;y%=65521;}a=x;b=y;}public void update(byte[] d){update(d,0,d.length);}public void update(java.nio.ByteBuffer d){while(d.hasRemaining())update(d.get());}public long getValue(){return ((long)b<<16)|a;}public void reset(){a=1;b=0;}}
+//@java/util/zip/Inflater
+public class Inflater{final boolean nowrap;byte[] in=new byte[0];int inLen;byte[] out;int outPos;boolean finished,needDict,ended;int rest;long bytesRead,bytesWritten;int adler=1;
+ public Inflater(){this(false);}public Inflater(boolean nowrap){this.nowrap=nowrap;}
+ public void setInput(byte[] b){setInput(b,0,b.length);}
+ public void setInput(byte[] b,int o,int n){if(o<0||n<0||o+n>b.length)throw new ArrayIndexOutOfBoundsException();if(inLen+n>in.length)in=Arrays.copyOf(in,Math.max(in.length*2,inLen+n));System.arraycopy(b,o,in,inLen,n);inLen+=n;}
+ public void setInput(java.nio.ByteBuffer b){byte[] t=new byte[b.remaining()];b.get(t);setInput(t);}
+ public void setDictionary(byte[] b){setDictionary(b,0,b.length);}public void setDictionary(byte[] b,int o,int n){throw new UnsupportedOperationException("preset dictionaries are not supported");}
+ public int getRemaining(){return finished?rest:inLen;}public boolean needsInput(){return out==null&&!finished;}public boolean needsDictionary(){return needDict;}public boolean finished(){return finished&&(out==null||outPos>=out.length);}
+ // the whole stream is decoded in one go once all of it has arrived; the result is then handed out piece by piece
+ void decode()throws DataFormatException{if(out!=null||finished||inLen==0)return;int off=0;if(!nowrap){if(inLen<2)return;int cmf=in[0]&255,flg=in[1]&255;if((cmf&15)!=8||((cmf<<8)|flg)%31!=0)throw new DataFormatException("incorrect header check");if((flg&32)!=0){needDict=true;throw new DataFormatException("preset dictionaries are not supported");}off=2;}
+  byte[] r=trios.N.inflate(in,off,inLen-off);if(r==null)throw new DataFormatException("out of memory");int n=r.length-8;int used=(r[n]&255)|((r[n+1]&255)<<8)|((r[n+2]&255)<<16)|((r[n+3]&255)<<24);int st=(r[n+4]&255)|((r[n+5]&255)<<8)|((r[n+6]&255)<<16)|(r[n+7]<<24);
+  if(st==-3)return;if(st!=0)throw new DataFormatException("invalid stored block lengths");int end=off+used;if(!nowrap){if(inLen<end+4)return;end+=4;}out=Arrays.copyOf(r,n);outPos=0;finished=true;rest=inLen-end;bytesRead=end;
+  byte[] left=new byte[rest];System.arraycopy(in,end,left,0,rest);in=left;inLen=rest;}
+ public int inflate(byte[] b)throws DataFormatException{return inflate(b,0,b.length);}
+ public int inflate(byte[] b,int o,int n)throws DataFormatException{if(ended)throw new NullPointerException("Inflater has been closed");decode();if(out==null)return 0;int k=Math.min(n,out.length-outPos);System.arraycopy(out,outPos,b,o,k);outPos+=k;bytesWritten+=k;if(outPos>=out.length)out=null;return k;}
+ public int inflate(java.nio.ByteBuffer b)throws DataFormatException{byte[] t=new byte[b.remaining()];int k=inflate(t);b.put(t,0,k);return k;}
+ // the input after the end of the compressed stream (for concatenated streams)
+ byte[] leftover(){return Arrays.copyOf(in,inLen);}
+ public int getAdler(){return adler;}public int getTotalIn(){return (int)bytesRead;}public int getTotalOut(){return (int)bytesWritten;}public long getBytesRead(){return bytesRead;}public long getBytesWritten(){return bytesWritten;}
+ public void reset(){in=new byte[0];inLen=0;out=null;outPos=0;finished=false;needDict=false;rest=0;bytesRead=bytesWritten=0;}public void end(){ended=true;in=new byte[0];out=null;}}
+//@java/util/zip/Deflater
+public class Deflater{public static final int DEFLATED=8,NO_COMPRESSION=0,BEST_SPEED=1,BEST_COMPRESSION=9,DEFAULT_COMPRESSION=-1,FILTERED=1,HUFFMAN_ONLY=2,DEFAULT_STRATEGY=0,NO_FLUSH=0,SYNC_FLUSH=2,FULL_FLUSH=3;
+ final boolean nowrap;java.io.ByteArrayOutputStream pend=new java.io.ByteArrayOutputStream();byte[] out;int outPos;boolean finish,finished,headerDone,ended;Adler32 ad=new Adler32();long read,written;
+ public Deflater(){this(DEFAULT_COMPRESSION,false);}public Deflater(int level){this(level,false);}public Deflater(int level,boolean nowrap){this.nowrap=nowrap;}
+ public void setInput(byte[] b){setInput(b,0,b.length);}public void setInput(byte[] b,int o,int n){pend.write(b,o,n);ad.update(b,o,n);read+=n;}public void setInput(java.nio.ByteBuffer b){byte[] t=new byte[b.remaining()];b.get(t);setInput(t);}
+ public void setDictionary(byte[] b){}public void setDictionary(byte[] b,int o,int n){}public void setLevel(int l){}public void setStrategy(int s){}
+ public boolean needsInput(){return !finish&&(out==null||outPos>=out.length);}public void finish(){finish=true;}public boolean finished(){return finished&&(out==null||outPos>=out.length);}
+ // stored blocks: valid DEFLATE that any decoder reads; last=true closes the stream
+ void emit(boolean last){java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();if(!nowrap&&!headerDone){o.write(0x78);o.write(0x01);headerDone=true;}byte[] d=pend.toByteArray();pend.reset();int p=0;do{int n=Math.min(65535,d.length-p);boolean fin=last&&p+n>=d.length;o.write(fin?1:0);o.write(n&255);o.write(n>>8);o.write(~n&255);o.write((~n>>8)&255);o.write(d,p,n);p+=n;}while(p<d.length);
+  if(last&&!nowrap){long v=ad.getValue();o.write((int)(v>>24));o.write((int)(v>>16));o.write((int)(v>>8));o.write((int)v);}byte[] r=o.toByteArray();if(out!=null&&outPos<out.length){byte[] m=new byte[out.length-outPos+r.length];System.arraycopy(out,outPos,m,0,out.length-outPos);System.arraycopy(r,0,m,out.length-outPos,r.length);r=m;}out=r;outPos=0;if(last)finished=true;}
+ public int deflate(byte[] b){return deflate(b,0,b.length,NO_FLUSH);}public int deflate(byte[] b,int o,int n){return deflate(b,o,n,NO_FLUSH);}
+ public int deflate(byte[] b,int o,int n,int flush){if(ended)throw new NullPointerException("Deflater has been closed");if(finish&&!finished)emit(true);else if(flush!=NO_FLUSH&&pend.size()>0)emit(false);if(out==null)return 0;int k=Math.min(n,out.length-outPos);System.arraycopy(out,outPos,b,o,k);outPos+=k;written+=k;if(outPos>=out.length)out=null;return k;}
+ public int deflate(java.nio.ByteBuffer b){byte[] t=new byte[b.remaining()];int k=deflate(t);b.put(t,0,k);return k;}
+ public int getAdler(){return (int)ad.getValue();}public int getTotalIn(){return (int)read;}public int getTotalOut(){return (int)written;}public long getBytesRead(){return read;}public long getBytesWritten(){return written;}
+ public void reset(){pend.reset();out=null;outPos=0;finish=finished=headerDone=false;ad.reset();read=written=0;}public void end(){ended=true;}}
+//@java/util/zip/InflaterInputStream
+public class InflaterInputStream extends java.io.FilterInputStream{protected Inflater inf;protected byte[] buf;protected int len;boolean closed,eof,own;byte[] one=new byte[1];
+ public InflaterInputStream(java.io.InputStream i,Inflater f,int size){super(i);if(i==null||f==null)throw new NullPointerException();if(size<=0)throw new IllegalArgumentException("buffer size <= 0");inf=f;buf=new byte[size];}
+ public InflaterInputStream(java.io.InputStream i,Inflater f){this(i,f,512);}public InflaterInputStream(java.io.InputStream i){this(i,new Inflater(),512);own=true;}
+ public int read()throws java.io.IOException{return read(one,0,1)==-1?-1:one[0]&255;}
+ public int read(byte[] b,int o,int n)throws java.io.IOException{if(closed)throw new java.io.IOException("Stream closed");if(n==0)return 0;if(eof)return -1;try{int r;while((r=inf.inflate(b,o,n))==0){if(inf.finished()||inf.needsDictionary()){eof=true;return -1;}if(inf.needsInput())fill();}return r;}catch(DataFormatException e){String s=e.getMessage();throw new ZipException(s!=null?s:"Invalid ZLIB data format");}}
+ // reads all that is ready at once, since a stream is decoded only when complete
+ protected void fill()throws java.io.IOException{int a=Math.max(in.available(),buf.length);if(buf.length<a)buf=new byte[a];len=in.read(buf,0,buf.length);if(len==-1)throw new java.io.EOFException("Unexpected end of ZLIB input stream");inf.setInput(buf,0,len);}
+ public int available()throws java.io.IOException{if(closed)throw new java.io.IOException("Stream closed");return eof?0:1;}
+ public long skip(long n)throws java.io.IOException{byte[] t=new byte[512];long s=0;while(s<n){int r=read(t,0,(int)Math.min(t.length,n-s));if(r<0)break;s+=r;}return s;}
+ public void close()throws java.io.IOException{if(!closed){if(own)inf.end();in.close();closed=true;}}public boolean markSupported(){return false;}public synchronized void mark(int l){}public synchronized void reset()throws java.io.IOException{throw new java.io.IOException("mark/reset not supported");}}
+//@java/util/zip/GZIPInputStream
+public class GZIPInputStream extends InflaterInputStream{public static final int GZIP_MAGIC=0x8b1f;protected CRC32 crc=new CRC32();protected boolean eos;
+ public GZIPInputStream(java.io.InputStream i,int size)throws java.io.IOException{super(i,new Inflater(true),size);header();}public GZIPInputStream(java.io.InputStream i)throws java.io.IOException{this(i,512);}
+ int u8()throws java.io.IOException{int b=in.read();if(b<0)throw new java.io.EOFException();return b;}int u16()throws java.io.IOException{return u8()|(u8()<<8);}
+ void header()throws java.io.IOException{if(u16()!=GZIP_MAGIC)throw new ZipException("Not in GZIP format");if(u8()!=8)throw new ZipException("Unsupported compression method");int f=u8();for(int i=0;i<6;i++)u8();if((f&4)!=0){int n=u16();for(int i=0;i<n;i++)u8();}if((f&8)!=0)while(u8()!=0){}if((f&16)!=0)while(u8()!=0){}if((f&2)!=0)u16();crc.reset();}
+ public int read(byte[] b,int o,int n)throws java.io.IOException{if(eos)return -1;int r=super.read(b,o,n);if(r==-1){trailer();eos=true;}else crc.update(b,o,r);return r;}
+ void trailer()throws java.io.IOException{byte[] t=inf.leftover();java.io.InputStream src=t.length>0?new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(t),in):in;byte[] tr=new byte[8];int k=0;while(k<8){int r=src.read(tr,k,8-k);if(r<0)throw new java.io.EOFException("Unexpected end of ZLIB input stream");k+=r;}long c=(tr[0]&255)|((tr[1]&255)<<8)|((tr[2]&255)<<16)|((long)(tr[3]&255)<<24);if(c!=crc.getValue())throw new ZipException("Corrupt GZIP trailer");}
+ public void close()throws java.io.IOException{eos=true;super.close();}}
+//@java/util/zip/DeflaterOutputStream
+public class DeflaterOutputStream extends java.io.FilterOutputStream{protected Deflater def;protected byte[] buf;boolean own,closed,sync;
+ public DeflaterOutputStream(java.io.OutputStream o,Deflater d,int size,boolean s){super(o);def=d;buf=new byte[size];sync=s;}public DeflaterOutputStream(java.io.OutputStream o,Deflater d,int size){this(o,d,size,false);}public DeflaterOutputStream(java.io.OutputStream o,Deflater d,boolean s){this(o,d,512,s);}public DeflaterOutputStream(java.io.OutputStream o,Deflater d){this(o,d,512,false);}
+ public DeflaterOutputStream(java.io.OutputStream o,boolean s){this(o,new Deflater(),512,s);own=true;}public DeflaterOutputStream(java.io.OutputStream o){this(o,false);}
+ public void write(int b)throws java.io.IOException{write(new byte[]{(byte)b},0,1);}public void write(byte[] b,int o,int n)throws java.io.IOException{if(def.finished())throw new java.io.IOException("write beyond end of stream");def.setInput(b,o,n);}
+ protected void deflate()throws java.io.IOException{int n=def.deflate(buf,0,buf.length);if(n>0)out.write(buf,0,n);}
+ public void finish()throws java.io.IOException{if(!def.finished()){def.finish();while(!def.finished())deflate();}}
+ public void flush()throws java.io.IOException{if(sync&&!def.finished()){int n;while((n=def.deflate(buf,0,buf.length,Deflater.SYNC_FLUSH))>0)out.write(buf,0,n);}out.flush();}
+ public void close()throws java.io.IOException{if(!closed){finish();if(own)def.end();out.close();closed=true;}}}
+//@java/util/zip/GZIPOutputStream
+public class GZIPOutputStream extends DeflaterOutputStream{protected CRC32 crc=new CRC32();boolean wrote;long size;
+ public GZIPOutputStream(java.io.OutputStream o,int s,boolean f)throws java.io.IOException{super(o,new Deflater(-1,true),s,f);own=true;header();}public GZIPOutputStream(java.io.OutputStream o,int s)throws java.io.IOException{this(o,s,false);}public GZIPOutputStream(java.io.OutputStream o,boolean f)throws java.io.IOException{this(o,512,f);}public GZIPOutputStream(java.io.OutputStream o)throws java.io.IOException{this(o,512,false);}
+ void header()throws java.io.IOException{out.write(new byte[]{31,(byte)139,8,0,0,0,0,0,0,(byte)255});}
+ public synchronized void write(byte[] b,int o,int n)throws java.io.IOException{super.write(b,o,n);crc.update(b,o,n);size+=n;}
+ public void finish()throws java.io.IOException{if(!def.finished()){def.finish();while(!def.finished())deflate();long c=crc.getValue();out.write(new byte[]{(byte)c,(byte)(c>>8),(byte)(c>>16),(byte)(c>>24),(byte)size,(byte)(size>>8),(byte)(size>>16),(byte)(size>>24)});}}}
+//@java/util/zip/InflaterOutputStream
+public class InflaterOutputStream extends java.io.FilterOutputStream{final Inflater inf;final java.io.ByteArrayOutputStream pend=new java.io.ByteArrayOutputStream();boolean closed;
+ public InflaterOutputStream(java.io.OutputStream o){this(o,new Inflater());}public InflaterOutputStream(java.io.OutputStream o,Inflater i){super(o);inf=i;}public InflaterOutputStream(java.io.OutputStream o,Inflater i,int n){this(o,i);}
+ public void write(int b)throws java.io.IOException{write(new byte[]{(byte)b},0,1);}public void write(byte[] b,int o,int n)throws java.io.IOException{inf.setInput(b,o,n);drain();}
+ void drain()throws java.io.IOException{byte[] t=new byte[4096];try{int k;while((k=inf.inflate(t))>0)out.write(t,0,k);}catch(DataFormatException e){throw new ZipException(e.getMessage());}}
+ public void finish()throws java.io.IOException{drain();}public void flush()throws java.io.IOException{drain();out.flush();}public void close()throws java.io.IOException{if(!closed){finish();out.close();closed=true;}}}
+//@java/util/zip/CheckedInputStream
+public class CheckedInputStream extends java.io.FilterInputStream{final Checksum c;public CheckedInputStream(java.io.InputStream i,Checksum c){super(i);this.c=c;}public int read()throws java.io.IOException{int b=in.read();if(b!=-1)c.update(b);return b;}public int read(byte[] b,int o,int n)throws java.io.IOException{int r=in.read(b,o,n);if(r>0)c.update(b,o,r);return r;}public long skip(long n)throws java.io.IOException{byte[] t=new byte[512];long s=0;while(s<n){int r=read(t,0,(int)Math.min(512,n-s));if(r<0)break;s+=r;}return s;}public Checksum getChecksum(){return c;}}
+//@java/util/zip/CheckedOutputStream
+public class CheckedOutputStream extends java.io.FilterOutputStream{final Checksum c;public CheckedOutputStream(java.io.OutputStream o,Checksum c){super(o);this.c=c;}public void write(int b)throws java.io.IOException{out.write(b);c.update(b);}public void write(byte[] b,int o,int n)throws java.io.IOException{out.write(b,o,n);c.update(b,o,n);}public Checksum getChecksum(){return c;}}
+//@java/util/zip/ZipEntry
+public class ZipEntry implements Cloneable{public static final int STORED=0,DEFLATED=8;String name,comment;long time=-1,crc=-1,size=-1,csize=-1;int method=-1,flag;byte[] extra;long off;
+ public ZipEntry(String n){if(n==null)throw new NullPointerException("name");if(n.length()>0xFFFF)throw new IllegalArgumentException("entry name too long");name=n;}
+ public ZipEntry(ZipEntry e){name=e.name;comment=e.comment;time=e.time;crc=e.crc;size=e.size;csize=e.csize;method=e.method;flag=e.flag;extra=e.extra;off=e.off;}
+ public String getName(){return name;}public void setTime(long t){time=t;}public long getTime(){return time;}public void setSize(long s){if(s<0)throw new IllegalArgumentException("invalid entry size");size=s;}public long getSize(){return size;}public long getCompressedSize(){return csize;}public void setCompressedSize(long s){csize=s;}
+ public void setCrc(long c){if(c<0||c>0xFFFFFFFFL)throw new IllegalArgumentException("invalid entry crc-32");crc=c;}public long getCrc(){return crc;}public void setMethod(int m){if(m!=STORED&&m!=DEFLATED)throw new IllegalArgumentException("invalid compression method");method=m;}public int getMethod(){return method;}
+ public void setExtra(byte[] e){extra=e;}public byte[] getExtra(){return extra;}public void setComment(String c){comment=c;}public String getComment(){return comment;}public boolean isDirectory(){return name.endsWith("/");}
+ public String toString(){return name;}public int hashCode(){return name.hashCode();}public Object clone(){return new ZipEntry(this);}
+ static long dos(int d,int t){int y=((d>>9)&127)+1980,mo=(d>>5)&15,da=d&31,h=(t>>11)&31,mi=(t>>5)&63,s=(t&31)*2;Calendar c=Calendar.getInstance();c.clear();c.set(y,Math.max(0,mo-1),Math.max(1,da),h,mi,s);return c.getTimeInMillis();}
+ static int[] toDos(long t){Calendar c=Calendar.getInstance();c.setTimeInMillis(t<0?System.currentTimeMillis():t);int y=Math.max(1980,c.get(Calendar.YEAR));return new int[]{((y-1980)<<9)|((c.get(Calendar.MONTH)+1)<<5)|c.get(Calendar.DAY_OF_MONTH),(c.get(Calendar.HOUR_OF_DAY)<<11)|(c.get(Calendar.MINUTE)<<5)|(c.get(Calendar.SECOND)/2)};}}
+//@java/util/zip/Zips
+public final class Zips{// shared helpers for reading zip files held in memory
+ static int u16(byte[] b,int o){return (b[o]&255)|((b[o+1]&255)<<8);}static long u32(byte[] b,int o){return ((long)(b[o]&255))|((b[o+1]&255)<<8)|((b[o+2]&255)<<16)|((long)(b[o+3]&255)<<24);}
+ static byte[] all(java.io.InputStream i)throws java.io.IOException{java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream(Math.max(512,i.available()));byte[] t=new byte[Math.max(8192,i.available())];int n;while((n=i.read(t))>0)o.write(t,0,n);return o.toByteArray();}
+ static String str(byte[] b,int o,int n,boolean utf){try{return new String(b,o,n,utf?"UTF-8":"ISO-8859-1");}catch(java.io.UnsupportedEncodingException e){return new String(b,o,n);}}
+ // inflates raw DEFLATE data starting at off; returns {data, bytes used}
+ static Object[] inflate(byte[] b,int off,int max)throws ZipException{byte[] r=trios.N.inflate(b,off,max);if(r==null)throw new ZipException("out of memory");int n=r.length-8;int used=(r[n]&255)|((r[n+1]&255)<<8)|((r[n+2]&255)<<16)|((r[n+3]&255)<<24);int st=(r[n+4]&255)|((r[n+5]&255)<<8)|((r[n+6]&255)<<16)|(r[n+7]<<24);if(st!=0)throw new ZipException(st==-3?"Unexpected end of ZLIB input stream":"invalid stored block lengths");return new Object[]{Arrays.copyOf(r,n),used};}}
+//@java/util/zip/ZipInputStream
+public class ZipInputStream extends InflaterInputStream{public static final int LOCSIG=0x04034b50;byte[] all;int p;ZipEntry cur;java.io.ByteArrayInputStream data;boolean done,utf=true;
+ public ZipInputStream(java.io.InputStream i){this(i,null);}public ZipInputStream(java.io.InputStream i,java.nio.charset.Charset c){super(i,new Inflater(true),512);utf=c==null||c.name().equalsIgnoreCase("UTF-8");}
+ public ZipEntry getNextEntry()throws java.io.IOException{if(all==null)all=Zips.all(in);closeEntry();if(done||p+30>all.length||Zips.u32(all,p)!=LOCSIG){done=true;return null;}
+  int flag=Zips.u16(all,p+6),m=Zips.u16(all,p+8),t=Zips.u16(all,p+10),d=Zips.u16(all,p+12);long crc=Zips.u32(all,p+14),cs=Zips.u32(all,p+18),us=Zips.u32(all,p+22);int nl=Zips.u16(all,p+26),xl=Zips.u16(all,p+28);
+  ZipEntry e=createZipEntry(Zips.str(all,p+30,nl,utf||(flag&0x800)!=0));e.flag=flag;e.method=m;e.time=ZipEntry.dos(d,t);if(xl>0)e.extra=Arrays.copyOfRange(all,p+30+nl,p+30+nl+xl);int ds=p+30+nl+xl;byte[] content;int used;
+  if(m==0){if((flag&8)!=0&&cs==0)throw new ZipException("only DEFLATED entries can have EXT descriptor");used=(int)cs;content=Arrays.copyOfRange(all,ds,ds+used);}else if(m==8){Object[] r=Zips.inflate(all,ds,all.length-ds);content=(byte[])r[0];used=(Integer)r[1];}else throw new ZipException("invalid compression method");
+  p=ds+used;if((flag&8)!=0){if(p+4<=all.length&&Zips.u32(all,p)==0x08074b50)p+=4;crc=Zips.u32(all,p);cs=Zips.u32(all,p+4);us=Zips.u32(all,p+8);p+=12;}e.crc=crc;e.csize=used;e.size=content.length;
+  data=new java.io.ByteArrayInputStream(content);cur=e;return e;}
+ protected ZipEntry createZipEntry(String n){return new ZipEntry(n);}
+ public void closeEntry()throws java.io.IOException{cur=null;data=null;}
+ public int available()throws java.io.IOException{return data==null?0:data.available()>0?1:0;}
+ public int read(byte[] b,int o,int n)throws java.io.IOException{if(data==null)return -1;return data.read(b,o,n);}
+ public int read()throws java.io.IOException{return data==null?-1:data.read();}
+ public long skip(long n)throws java.io.IOException{return data==null?0:data.skip(n);}public void close()throws java.io.IOException{data=null;in.close();}}
+//@java/util/zip/ZipFile
+public class ZipFile implements java.io.Closeable{public static final int OPEN_READ=1,OPEN_DELETE=4;final String name;final byte[] b;final LinkedHashMap<String,ZipEntry> m=new LinkedHashMap<String,ZipEntry>();String comment;boolean closed;
+ public ZipFile(String n)throws java.io.IOException{this(new java.io.File(n),OPEN_READ);}public ZipFile(java.io.File f)throws java.io.IOException{this(f,OPEN_READ);}public ZipFile(java.io.File f,int mode)throws java.io.IOException{this(f,mode,null);}public ZipFile(String n,java.nio.charset.Charset c)throws java.io.IOException{this(new java.io.File(n),OPEN_READ,c);}public ZipFile(java.io.File f,java.nio.charset.Charset c)throws java.io.IOException{this(f,OPEN_READ,c);}
+ public ZipFile(java.io.File f,int mode,java.nio.charset.Charset cs)throws java.io.IOException{name=f.getPath();java.io.FileInputStream i=new java.io.FileInputStream(f);try{b=Zips.all(i);}finally{i.close();}int e=b.length-22;while(e>=0&&Zips.u32(b,e)!=0x06054b50)e--;if(e<0)throw new ZipException("zip END header not found");int n=Zips.u16(b,e+10);int p=(int)Zips.u32(b,e+16);int cl=Zips.u16(b,e+20);if(cl>0)comment=Zips.str(b,e+22,Math.min(cl,b.length-e-22),true);
+  for(int k=0;k<n;k++){if(p+46>b.length||Zips.u32(b,p)!=0x02014b50)throw new ZipException("invalid CEN header (bad signature)");int flag=Zips.u16(b,p+8),mt=Zips.u16(b,p+10),t=Zips.u16(b,p+12),d=Zips.u16(b,p+14);long crc=Zips.u32(b,p+16),c=Zips.u32(b,p+20),u=Zips.u32(b,p+24);int nl=Zips.u16(b,p+28),xl=Zips.u16(b,p+30),ccl=Zips.u16(b,p+32);long lo=Zips.u32(b,p+42);
+   ZipEntry z=new ZipEntry(Zips.str(b,p+46,nl,true));z.flag=flag;z.method=mt;z.time=ZipEntry.dos(d,t);z.crc=crc;z.csize=c;z.size=u;z.off=lo;if(xl>0)z.extra=Arrays.copyOfRange(b,p+46+nl,p+46+nl+xl);if(ccl>0)z.comment=Zips.str(b,p+46+nl+xl,ccl,true);m.put(z.name,z);p+=46+nl+xl+ccl;}
+  if((mode&OPEN_DELETE)!=0)f.delete();}
+ void open(){if(closed)throw new IllegalStateException("zip file closed");}
+ public ZipEntry getEntry(String n){open();ZipEntry e=m.get(n);if(e==null&&!n.endsWith("/"))e=m.get(n+"/");return e==null?null:new ZipEntry(e);}
+ public java.io.InputStream getInputStream(ZipEntry z)throws java.io.IOException{open();ZipEntry e=m.get(z.name);if(e==null)return null;int p=(int)e.off;int nl=Zips.u16(b,p+26),xl=Zips.u16(b,p+28);int ds=p+30+nl+xl;byte[] d;if(e.method==0)d=Arrays.copyOfRange(b,ds,ds+(int)e.csize);else d=(byte[])Zips.inflate(b,ds,(int)Math.min(b.length-ds,e.csize))[0];return new java.io.ByteArrayInputStream(d);}
+ public String getName(){return name;}public String getComment(){return comment;}public int size(){open();return m.size();}
+ public Enumeration<? extends ZipEntry> entries(){open();final Iterator<ZipEntry> it=m.values().iterator();return new Enumeration<ZipEntry>(){public boolean hasMoreElements(){return it.hasNext();}public ZipEntry nextElement(){return new ZipEntry(it.next());}};}
+ public void close(){closed=true;}}
+//@java/util/zip/ZipOutputStream
+public class ZipOutputStream extends DeflaterOutputStream{public static final int STORED=0,DEFLATED=8;final ArrayList<ZipEntry> done=new ArrayList<ZipEntry>();final HashSet<String> names=new HashSet<String>();ZipEntry cur;java.io.ByteArrayOutputStream ent;long written;int method=DEFLATED;String comment;boolean fin;
+ public ZipOutputStream(java.io.OutputStream o){super(o,new Deflater(-1,true));own=true;}public ZipOutputStream(java.io.OutputStream o,java.nio.charset.Charset c){this(o);}
+ public void setComment(String c){comment=c;}public void setMethod(int m){if(m!=STORED&&m!=DEFLATED)throw new IllegalArgumentException("invalid compression method");method=m;}public void setLevel(int l){}
+ public void putNextEntry(ZipEntry e)throws java.io.IOException{if(cur!=null)closeEntry();if(!names.add(e.name))throw new ZipException("duplicate entry: "+e.name);cur=new ZipEntry(e);if(cur.method==-1)cur.method=method;if(cur.time==-1)cur.time=System.currentTimeMillis();ent=new java.io.ByteArrayOutputStream();}
+ public synchronized void write(byte[] b,int o,int n)throws java.io.IOException{if(cur==null)throw new ZipException("no current ZIP entry");ent.write(b,o,n);}
+ void w16(int v)throws java.io.IOException{out.write(v&255);out.write((v>>8)&255);written+=2;}void w32(long v)throws java.io.IOException{out.write((int)(v&255));out.write((int)((v>>8)&255));out.write((int)((v>>16)&255));out.write((int)((v>>24)&255));written+=4;}void wb(byte[] b)throws java.io.IOException{out.write(b);written+=b.length;}
+ public void closeEntry()throws java.io.IOException{if(cur==null)return;byte[] d=ent.toByteArray();CRC32 c=new CRC32();c.update(d,0,d.length);cur.crc=c.getValue();cur.size=d.length;byte[] stored=d;if(cur.method==DEFLATED){Deflater f=new Deflater(-1,true);f.setInput(d);f.finish();java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();byte[] t=new byte[65536];while(!f.finished()){int k=f.deflate(t);o.write(t,0,k);}stored=o.toByteArray();}cur.csize=stored.length;cur.off=written;
+  byte[] nm=cur.name.getBytes("UTF-8");int[] dt=ZipEntry.toDos(cur.time);w32(0x04034b50);w16(20);w16(0x800);w16(cur.method);w16(dt[1]);w16(dt[0]);w32(cur.crc);w32(cur.csize);w32(cur.size);w16(nm.length);w16(cur.extra==null?0:cur.extra.length);wb(nm);if(cur.extra!=null)wb(cur.extra);wb(stored);done.add(cur);cur=null;ent=null;}
+ public void finish()throws java.io.IOException{if(fin)return;closeEntry();long cen=written;for(ZipEntry e:done){byte[] nm=e.name.getBytes("UTF-8");byte[] cm=e.comment==null?new byte[0]:e.comment.getBytes("UTF-8");int[] dt=ZipEntry.toDos(e.time);w32(0x02014b50);w16(20);w16(20);w16(0x800);w16(e.method);w16(dt[1]);w16(dt[0]);w32(e.crc);w32(e.csize);w32(e.size);w16(nm.length);w16(e.extra==null?0:e.extra.length);w16(cm.length);w16(0);w16(0);w32(0);w32(e.off);wb(nm);if(e.extra!=null)wb(e.extra);wb(cm);}
+  long cl=written-cen;byte[] zc=comment==null?new byte[0]:comment.getBytes("UTF-8");w32(0x06054b50);w16(0);w16(0);w16(done.size());w16(done.size());w32(cl);w32(cen);w16(zc.length);wb(zc);fin=true;}
+ public void close()throws java.io.IOException{if(!closed){finish();out.close();closed=true;}}}
+//@java/io/SequenceInputStream
+public class SequenceInputStream extends InputStream{final Enumeration<? extends InputStream> e;InputStream cur;
+ public SequenceInputStream(Enumeration<? extends InputStream> e){this.e=e;next();}public SequenceInputStream(InputStream a,InputStream b){this(Collections.enumeration(Arrays.asList(a,b)));}
+ void next(){cur=e.hasMoreElements()?e.nextElement():null;if(cur==null&&false)throw new NullPointerException();}
+ public int available()throws IOException{return cur==null?0:cur.available();}
+ public int read()throws IOException{while(cur!=null){int c=cur.read();if(c!=-1)return c;cur.close();next();}return -1;}
+ public int read(byte[] b,int o,int n)throws IOException{if(n==0)return 0;while(cur!=null){int r=cur.read(b,o,n);if(r>0)return r;cur.close();next();}return -1;}
+ public void close()throws IOException{while(cur!=null){cur.close();next();}}}

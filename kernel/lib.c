@@ -172,18 +172,20 @@ static int bit(Bits*b,int n){while(b->nb<n){if(b->p>=b->n){b->err=1;b->bits|=0;b
 typedef struct{u16 cnt[16],sym[288];}Huff;
 static void mk(Huff*h,const u8*len,int n){u16 o[16];memset(h->cnt,0,32);for(int i=0;i<n;i++)h->cnt[len[i]]++;h->cnt[0]=0;o[1]=0;for(int i=1;i<15;i++)o[i+1]=o[i]+h->cnt[i];for(int i=0;i<n;i++)if(len[i])h->sym[o[len[i]]++]=i;}
 static int sym(Bits*b,Huff*h){int c=0,f=0,i=0;for(int l=1;l<16;l++){c|=bit(b,1);int n=h->cnt[l];if(c-n<f)return h->sym[i+c-f];i+=n;f=(f+n)<<1;c<<=1;}b->err=1;return 0;}
-int inflate_raw(const u8*in,size_t n,u8*out,size_t cap,size_t*outn){
+// inflate_raw2 also reports the input bytes used; returns 0, -1 (bad data), -2 (output full) or -3 (input ended too soon)
+int inflate_raw2(const u8*in,size_t n,u8*out,size_t cap,size_t*outn,size_t*used){
     static const u16 lb[]={3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258},db[]={1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
     static const u8 le[]={0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0},de[]={0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13},ord[]={16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
     Bits b={in,n,0,0,0,0};size_t o=0;int last;Huff L,Ds;
     do{last=bit(&b,1);int t=bit(&b,2);
-        if(t==0){b.bits=0;b.nb=0;if(b.p+4>n)return -1;u32 l=in[b.p]|in[b.p+1]<<8;b.p+=4;if(b.p+l>n||o+l>cap)return -1;memcpy(out+o,in+b.p,l);o+=l;b.p+=l;continue;}
+        if(t==0){if(b.err)return -3;b.bits=0;b.nb=0;if(b.p+4>n)return -3;u32 l=in[b.p]|in[b.p+1]<<8;b.p+=4;if(o+l>cap)return -2;if(b.p+l>n)return -3;memcpy(out+o,in+b.p,l);o+=l;b.p+=l;continue;}
         if(t==3)return -1; u8 len[320];
         if(t==1){for(int i=0;i<288;i++)len[i]=i<144?8:i<256?9:i<280?7:8;mk(&L,len,288);memset(len,5,30);mk(&Ds,len,30);}
         else{int nl=bit(&b,5)+257,nd=bit(&b,5)+1,nc=bit(&b,4)+4;memset(len,0,19);for(int i=0;i<nc;i++)len[ord[i]]=bit(&b,3);mk(&L,len,19);
-            for(int i=0;i<nl+nd;){int s=sym(&b,&L);if(b.err)return -1;if(s<16)len[i++]=s;else{int v=0,r;if(s==16){if(!i)return -1;v=len[i-1];r=3+bit(&b,2);}else r=s==17?3+bit(&b,3):11+bit(&b,7);if(i+r>nl+nd)return -1;while(r--)len[i++]=v;}}
+            for(int i=0;i<nl+nd;){int s=sym(&b,&L);if(b.err)return b.p>=n?-3:-1;if(s<16)len[i++]=s;else{int v=0,r;if(s==16){if(!i)return -1;v=len[i-1];r=3+bit(&b,2);}else r=s==17?3+bit(&b,3):11+bit(&b,7);if(i+r>nl+nd)return -1;while(r--)len[i++]=v;}}
             Huff t2;mk(&t2,len,nl);mk(&Ds,len+nl,nd);L=t2;}
-        for(;;){int s=sym(&b,&L);if(b.err)return -1;if(s<256){if(o>=cap)return -1;out[o++]=s;}else if(s==256)break;else{s-=257;if(s>28)return -1;int l=lb[s]+bit(&b,le[s]);s=sym(&b,&Ds);if(s>29)return -1;u32 d=db[s]+bit(&b,de[s]);if(d>o||o+l>cap)return -1;for(;l--;o++)out[o]=out[o-d];}}
+        for(;;){int s=sym(&b,&L);if(b.err)return b.p>=n?-3:-1;if(s<256){if(o>=cap)return -2;out[o++]=s;}else if(s==256)break;else{s-=257;if(s>28)return -1;int l=lb[s]+bit(&b,le[s]);s=sym(&b,&Ds);if(b.err)return b.p>=n?-3:-1;if(s>29)return -1;u32 d=db[s]+bit(&b,de[s]);if(b.err)return -3;if(d>o)return -1;if(o+l>cap)return -2;for(;l--;o++)out[o]=out[o-d];}}
     }while(!last&&!b.err);
-    if(outn)*outn=o;return b.err?-1:0;}
+    if(outn)*outn=o;if(used)*used=b.p-b.nb/8;return b.err?(b.p>=n?-3:-1):0;}
+int inflate_raw(const u8*in,size_t n,u8*out,size_t cap,size_t*outn){int r=inflate_raw2(in,n,out,cap,outn,0);return r?-1:0;}
 int inflate_zlib(const u8*in,size_t n,u8*out,size_t cap,size_t*outn){return n<2||(in[0]&15)!=8?-1:inflate_raw(in+2,n-2,out,cap,outn);}

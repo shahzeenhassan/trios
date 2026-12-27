@@ -1,0 +1,680 @@
+// Android's database classes, written for TriOS on top of its own SQL engine (trios.sql).
+//@trios/DbFiles
+public final class DbFiles implements trios.sql.Db.Store{public static final DbFiles I=new DbFiles();static final HashMap<String,trios.sql.Db> open=new HashMap<String,trios.sql.Db>();static final ArrayList<trios.sql.Db> pending=new ArrayList<trios.sql.Db>();static boolean posted;
+ public byte[] read(String p){return N.fread(p);}
+ public boolean write(String p,byte[] b){java.io.File d=new java.io.File(p).getParentFile();if(d!=null)d.mkdirs();return N.fwrite(p,b,b.length);}
+ static String key(String p){return new java.io.File(p).getAbsolutePath();}
+ // one engine per file, shared by every SQLiteDatabase opened on it; read again if something else replaced the file
+ public static synchronized trios.sql.Db get(String path){if(path==null||path.equals(":memory:")||path.isEmpty())return new trios.sql.Db(null,null);String k=key(path);trios.sql.Db d=open.get(k);if(d!=null){long sz=N.fsize(k);if(sz!=d.fileSize&&!(sz<=0&&d.fileSize<=0)&&!d.inTransaction()){pending.remove(d);d.store=null;d=null;}}
+  if(d==null){d=new trios.sql.Db(k,I);final trios.sql.Db dd=d;d.lazy=new Runnable(){public void run(){later(dd);}};open.put(k,d);}return d;}
+ public static synchronized void forget(String path){trios.sql.Db d=open.remove(key(path));if(d!=null){pending.remove(d);d.store=null;}}
+ static synchronized void later(trios.sql.Db d){if(!pending.contains(d))pending.add(d);if(!posted){posted=true;Thread t=new Thread(){public void run(){try{Thread.sleep(300);}catch(InterruptedException e){}flushAll();}};t.setDaemon(true);t.start();}}
+ static synchronized ArrayList<trios.sql.Db> take(){ArrayList<trios.sql.Db> l=new ArrayList<trios.sql.Db>(pending);pending.clear();posted=false;return l;}
+ public static void flushAll(){for(trios.sql.Db d:take())d.flush();}}
+//@android/provider/BaseColumns
+public interface BaseColumns{String _ID="_id",_COUNT="_count";}
+//@android/database/CharArrayBuffer
+public final class CharArrayBuffer{public char[] data;public int sizeCopied;public CharArrayBuffer(int n){data=new char[n];}public CharArrayBuffer(char[] b){data=b;}}
+//@android/database/SQLException
+public class SQLException extends RuntimeException{public SQLException(){}public SQLException(String s){super(s);}public SQLException(String s,Throwable t){super(s,t);}}
+//@android/database/StaleDataException
+public class StaleDataException extends RuntimeException{public StaleDataException(){}public StaleDataException(String s){super(s);}}
+//@android/database/CursorIndexOutOfBoundsException
+public class CursorIndexOutOfBoundsException extends IndexOutOfBoundsException{public CursorIndexOutOfBoundsException(int i,int n){super("Index "+i+" requested, with a size of "+n);}public CursorIndexOutOfBoundsException(String s){super(s);}}
+//@android/database/DefaultDatabaseErrorHandler
+public final class DefaultDatabaseErrorHandler implements DatabaseErrorHandler{public void onCorruption(android.database.sqlite.SQLiteDatabase d){String p=d.getPath();d.close();if(!":memory:".equals(p))android.database.sqlite.SQLiteDatabase.deleteDatabase(new java.io.File(p));}}
+//@android/database/ContentObserver
+public abstract class ContentObserver{Handler h;public ContentObserver(Handler h){this.h=h;}public boolean deliverSelfNotifications(){return false;}
+ public void onChange(boolean s){}public void onChange(boolean s,android.net.Uri u){onChange(s);}public void onChange(boolean s,android.net.Uri u,int f){onChange(s,u);}public void onChange(boolean s,Collection<android.net.Uri> us,int f){for(android.net.Uri u:us)onChange(s,u,f);}
+ public final void dispatchChange(boolean s){dispatchChange(s,null);}public final void dispatchChange(boolean s,android.net.Uri u){dispatchChange(s,u,0);}
+ public final void dispatchChange(final boolean s,final android.net.Uri u,final int f){final Collection<android.net.Uri> us=Collections.singletonList(u);if(h==null)onChange(s,us,f);else h.post(new Runnable(){public void run(){onChange(s,us,f);}});}
+ public final void dispatchChange(boolean s,Collection<android.net.Uri> us,int f){for(android.net.Uri u:us)dispatchChange(s,u,f);}}
+//@android/database/ContentObservable
+public class ContentObservable extends Observable<ContentObserver>{public void registerObserver(ContentObserver o){super.registerObserver(o);}public void dispatchChange(boolean s){dispatchChange(s,null);}
+ public void dispatchChange(boolean s,android.net.Uri u){for(ContentObserver o:new ArrayList<ContentObserver>(mObservers))if(!s||o.deliverSelfNotifications())o.dispatchChange(s,u);}public void notifyChange(boolean s){for(ContentObserver o:new ArrayList<ContentObserver>(mObservers))o.onChange(s,null);}}
+//@android/database/Cursor
+public interface Cursor extends java.io.Closeable{int FIELD_TYPE_NULL=0,FIELD_TYPE_INTEGER=1,FIELD_TYPE_FLOAT=2,FIELD_TYPE_STRING=3,FIELD_TYPE_BLOB=4;
+ int getCount();int getPosition();boolean move(int o);boolean moveToPosition(int p);boolean moveToFirst();boolean moveToLast();boolean moveToNext();boolean moveToPrevious();boolean isFirst();boolean isLast();boolean isBeforeFirst();boolean isAfterLast();
+ int getColumnIndex(String n);int getColumnIndexOrThrow(String n);String getColumnName(int i);String[] getColumnNames();int getColumnCount();byte[] getBlob(int i);String getString(int i);void copyStringToBuffer(int i,android.database.CharArrayBuffer b);short getShort(int i);int getInt(int i);long getLong(int i);float getFloat(int i);double getDouble(int i);int getType(int i);boolean isNull(int i);
+ void deactivate();boolean requery();void close();boolean isClosed();void registerContentObserver(ContentObserver o);void unregisterContentObserver(ContentObserver o);void registerDataSetObserver(android.database.DataSetObserver o);void unregisterDataSetObserver(android.database.DataSetObserver o);
+ void setNotificationUri(ContentResolver r,android.net.Uri u);void setNotificationUris(ContentResolver r,List<android.net.Uri> u);android.net.Uri getNotificationUri();List<android.net.Uri> getNotificationUris();boolean getWantsAllOnMoveCalls();void setExtras(Bundle b);Bundle getExtras();Bundle respond(Bundle b);}
+//@android/database/CrossProcessCursor
+public interface CrossProcessCursor extends Cursor{CursorWindow getWindow();void fillWindow(int p,CursorWindow w);boolean onMove(int o,int n);}
+//@android/database/CursorWindow
+public class CursorWindow extends android.database.sqlite.SQLiteClosable{ArrayList<Object[]> rows=new ArrayList<Object[]>();int start,ncol;String name;
+ public CursorWindow(String n){name=n==null?"<unnamed>":n;}public CursorWindow(String n,long sz){this(n);}public CursorWindow(boolean b){this((String)null);}
+ public String getName(){return name;}public void clear(){rows=new ArrayList<Object[]>();start=0;}public int getStartPosition(){return start;}public void setStartPosition(int p){start=p;}public int getNumRows(){return rows.size();}public boolean setNumColumns(int n){ncol=n;return true;}
+ public boolean allocRow(){rows.add(new Object[ncol]);return true;}public void freeLastRow(){if(!rows.isEmpty())rows.remove(rows.size()-1);}
+ boolean put(Object v,int r,int c){int i=r-start;if(i<0||i>=rows.size()||c<0||c>=rows.get(i).length)return false;rows.get(i)[c]=v;return true;}
+ public boolean putBlob(byte[] v,int r,int c){return put(v,r,c);}public boolean putString(String v,int r,int c){return put(v,r,c);}public boolean putLong(long v,int r,int c){return put(v,r,c);}public boolean putDouble(double v,int r,int c){return put(v,r,c);}public boolean putNull(int r,int c){return put(null,r,c);}
+ Object get(int r,int c){int i=r-start;if(i<0||i>=rows.size()||c<0||c>=rows.get(i).length)throw new IllegalStateException("Couldn't read row "+r+", col "+c+" from CursorWindow.  Make sure the Cursor is initialized correctly before accessing data from it.");return rows.get(i)[c];}
+ public int getType(int r,int c){return DatabaseUtils.getTypeOfObject(get(r,c));}public boolean isNull(int r,int c){return get(r,c)==null;}public boolean isBlob(int r,int c){Object v=get(r,c);return v==null||v instanceof byte[];}public boolean isLong(int r,int c){return get(r,c) instanceof Long;}public boolean isFloat(int r,int c){return get(r,c) instanceof Double;}public boolean isString(int r,int c){Object v=get(r,c);return v==null||v instanceof String;}
+ public byte[] getBlob(int r,int c){Object v=get(r,c);if(v==null||v instanceof byte[])return (byte[])v;if(v instanceof String){try{return ((String)v).getBytes("UTF-8");}catch(Exception e){return null;}}throw new android.database.sqlite.SQLiteException(v instanceof Long?"INTEGER data in nativeGetBlob ":"FLOAT data in nativeGetBlob ");}
+ public String getString(int r,int c){Object v=get(r,c);if(v==null||v instanceof String)return (String)v;if(v instanceof Long)return v.toString();if(v instanceof Double)return g((Double)v);throw new android.database.sqlite.SQLiteException("Unable to convert BLOB to string");}
+ public void copyStringToBuffer(int r,int c,CharArrayBuffer b){if(b==null)throw new IllegalArgumentException("CharArrayBuffer should not be null");String s=getString(r,c);if(s==null){b.sizeCopied=0;return;}if(b.data==null||b.data.length<s.length())b.data=s.toCharArray();else s.getChars(0,s.length(),b.data,0);b.sizeCopied=s.length();}
+ public long getLong(int r,int c){Object v=get(r,c);if(v==null)return 0;if(v instanceof Long)return (Long)v;if(v instanceof Double)return (long)(double)(Double)v;if(v instanceof String)return strtoll((String)v);throw new android.database.sqlite.SQLiteException("Unable to convert BLOB to long");}
+ public double getDouble(int r,int c){Object v=get(r,c);if(v==null)return 0;if(v instanceof Double)return (Double)v;if(v instanceof Long)return (Long)v;if(v instanceof String)return trios.sql.V.toDouble(v);throw new android.database.sqlite.SQLiteException("Unable to convert BLOB to double");}
+ public int getInt(int r,int c){return (int)getLong(r,c);}public short getShort(int r,int c){return (short)getLong(r,c);}public float getFloat(int r,int c){return (float)getDouble(r,c);}
+ protected void onAllReferencesReleased(){rows=new ArrayList<Object[]>();}public int describeContents(){return 0;}public String toString(){return name+" {"+rows.size()+" rows}";}
+ // C's strtoll(s,0,0): optional sign, then 0x... hexadecimal, 0... octal or decimal digits
+ static long strtoll(String s){int i=0,n=s.length();while(i<n&&Character.isWhitespace(s.charAt(i)))i++;boolean neg=false;if(i<n&&(s.charAt(i)=='+'||s.charAt(i)=='-')){neg=s.charAt(i)=='-';i++;}int base=10;if(i+1<n&&s.charAt(i)=='0'&&(s.charAt(i+1)=='x'||s.charAt(i+1)=='X')&&i+2<n&&Character.digit(s.charAt(i+2),16)>=0){base=16;i+=2;}else if(i<n&&s.charAt(i)=='0')base=8;
+  java.math.BigInteger lim=java.math.BigInteger.valueOf(Long.MAX_VALUE);long v=0;boolean over=false;while(i<n){int d=Character.digit(s.charAt(i),base);if(d<0)break;if(!over){if(v>(Long.MAX_VALUE-d)/base)over=true;else v=v*base+d;}i++;}if(over)return neg?Long.MIN_VALUE:Long.MAX_VALUE;return neg?-v:v;}
+ // C's printf("%g")
+ static String g(double d){if(d!=d)return "nan";if(Double.isInfinite(d))return d>0?"inf":"-inf";if(d==0)return 1/d<0?"-0":"0";boolean neg=d<0;double a=Math.abs(d);int e=(int)Math.floor(Math.log10(a));long m=Math.round(e>=5?a/Math.pow(10,e-5):a*Math.pow(10,5-e));if(m>=1000000){m=Math.round(m/10.0);e++;}if(m<100000){m*=10;e--;}String ds=Long.toString(m);StringBuilder b=new StringBuilder(neg?"-":"");
+  if(e<-4||e>=6){String f=ds.substring(1);int z=f.length();while(z>0&&f.charAt(z-1)=='0')z--;b.append(ds.charAt(0));if(z>0)b.append('.').append(f,0,z);int ae=Math.abs(e);b.append('e').append(e<0?'-':'+');if(ae<10)b.append('0');b.append(ae);return b.toString();}
+  String ip,fp;if(e>=0){ip=ds.substring(0,e+1);fp=ds.substring(e+1);}else{ip="0";StringBuilder q=new StringBuilder();for(int i=0;i<-e-1;i++)q.append('0');fp=q.append(ds).toString();}int z=fp.length();while(z>0&&fp.charAt(z-1)=='0')z--;b.append(ip);if(z>0)b.append('.').append(fp,0,z);return b.toString();}}
+//@android/database/AbstractCursor
+public abstract class AbstractCursor implements CrossProcessCursor{protected int mPos=-1;protected boolean mClosed;protected ContentResolver mContentResolver;protected int mRowIdColumnIndex=-1;protected Long mCurrentRowID;android.net.Uri mNotifyUri;List<android.net.Uri> mNotifyUris;
+ final android.database.DataSetObservable dso=new android.database.DataSetObservable();final ContentObservable co=new ContentObservable();ContentObserver selfObs;Bundle extras=new Bundle();
+ public AbstractCursor(){}
+ public abstract int getCount();public abstract String[] getColumnNames();public abstract String getString(int c);public abstract short getShort(int c);public abstract int getInt(int c);public abstract long getLong(int c);public abstract float getFloat(int c);public abstract double getDouble(int c);public abstract boolean isNull(int c);
+ public int getType(int c){return FIELD_TYPE_STRING;}public byte[] getBlob(int c){throw new UnsupportedOperationException("getBlob is not supported");}public CursorWindow getWindow(){return null;}public int getColumnCount(){return getColumnNames().length;}
+ public void deactivate(){onDeactivateOrClose();}
+ protected void onDeactivateOrClose(){if(selfObs!=null&&mContentResolver!=null){mContentResolver.unregisterContentObserver(selfObs);}dso.notifyInvalidated();}
+ public boolean requery(){if(selfObs!=null&&mContentResolver!=null&&mNotifyUri!=null){mContentResolver.unregisterContentObserver(selfObs);mContentResolver.registerContentObserver(mNotifyUri,true,selfObs);}dso.notifyChanged();return true;}
+ public boolean isClosed(){return mClosed;}public void close(){mClosed=true;co.unregisterAll();onDeactivateOrClose();}
+ public boolean onMove(int o,int n){return true;}
+ public void copyStringToBuffer(int c,CharArrayBuffer b){String s=getString(c);if(s!=null){if(b.data==null||b.data.length<s.length())b.data=s.toCharArray();else s.getChars(0,s.length(),b.data,0);b.sizeCopied=s.length();}else b.sizeCopied=0;}
+ public final int getPosition(){return mPos;}
+ public final boolean moveToPosition(int p){int n=getCount();if(p>=n){mPos=n;return false;}if(p<0){mPos=-1;return false;}if(p==mPos)return true;boolean r=onMove(mPos,p);if(!r)mPos=-1;else mPos=p;return r;}
+ public void fillWindow(int p,CursorWindow w){DatabaseUtils.cursorFillWindow(this,p,w);}
+ public final boolean move(int o){return moveToPosition(mPos+o);}public final boolean moveToFirst(){return moveToPosition(0);}public final boolean moveToLast(){return moveToPosition(getCount()-1);}public final boolean moveToNext(){return moveToPosition(mPos+1);}public final boolean moveToPrevious(){return moveToPosition(mPos-1);}
+ public final boolean isFirst(){return mPos==0&&getCount()!=0;}public final boolean isLast(){int n=getCount();return mPos==n-1&&n!=0;}public final boolean isBeforeFirst(){return getCount()==0||mPos==-1;}public final boolean isAfterLast(){int n=getCount();return n==0||mPos==n;}
+ public int getColumnIndex(String n){int p=n.lastIndexOf('.');if(p!=-1)n=n.substring(p+1);String[] c=getColumnNames();for(int i=0;i<c.length;i++)if(c[i].equalsIgnoreCase(n))return i;return -1;}
+ public int getColumnIndexOrThrow(String n){int i=getColumnIndex(n);if(i<0)throw new IllegalArgumentException("column '"+n+"' does not exist. Available columns: "+Arrays.toString(getColumnNames()));return i;}
+ public String getColumnName(int i){return getColumnNames()[i];}
+ public void registerContentObserver(ContentObserver o){co.registerObserver(o);}public void unregisterContentObserver(ContentObserver o){if(!mClosed)co.unregisterObserver(o);}
+ public void registerDataSetObserver(android.database.DataSetObserver o){dso.registerObserver(o);}public void unregisterDataSetObserver(android.database.DataSetObserver o){dso.unregisterObserver(o);}
+ protected void onChange(boolean self){co.dispatchChange(self,null);if(mNotifyUri!=null&&self&&mContentResolver!=null)mContentResolver.notifyChange(mNotifyUri,selfObs);}
+ public void setNotificationUri(ContentResolver r,android.net.Uri u){setNotificationUris(r,Collections.singletonList(u));}
+ public void setNotificationUris(ContentResolver r,List<android.net.Uri> us){mContentResolver=r;mNotifyUris=us;mNotifyUri=us.isEmpty()?null:us.get(0);if(selfObs!=null)r.unregisterContentObserver(selfObs);selfObs=new SelfContentObserver(this);for(android.net.Uri u:us)r.registerContentObserver(u,true,selfObs);}
+ public android.net.Uri getNotificationUri(){return mNotifyUri;}public List<android.net.Uri> getNotificationUris(){return mNotifyUris;}public boolean getWantsAllOnMoveCalls(){return false;}
+ public void setExtras(Bundle b){extras=b==null?new Bundle():b;}public Bundle getExtras(){return extras;}public Bundle respond(Bundle b){return new Bundle();}
+ protected void checkPosition(){if(-1==mPos||getCount()==mPos)throw new CursorIndexOutOfBoundsException(mPos,getCount());}
+ protected Object getUpdatedField(int c){return null;}protected boolean isFieldUpdated(int c){return false;}
+ protected static class SelfContentObserver extends ContentObserver{AbstractCursor c;public SelfContentObserver(AbstractCursor c){super(null);this.c=c;}public boolean deliverSelfNotifications(){return false;}public void onChange(boolean s){if(c!=null)c.onChange(false);}}}
+//@android/database/AbstractWindowedCursor
+public abstract class AbstractWindowedCursor extends AbstractCursor{protected CursorWindow mWindow;public AbstractWindowedCursor(){}
+ public byte[] getBlob(int c){checkPosition();return mWindow.getBlob(mPos,c);}public String getString(int c){checkPosition();return mWindow.getString(mPos,c);}public void copyStringToBuffer(int c,CharArrayBuffer b){checkPosition();mWindow.copyStringToBuffer(mPos,c,b);}
+ public short getShort(int c){checkPosition();return mWindow.getShort(mPos,c);}public int getInt(int c){checkPosition();return mWindow.getInt(mPos,c);}public long getLong(int c){checkPosition();return mWindow.getLong(mPos,c);}public float getFloat(int c){checkPosition();return mWindow.getFloat(mPos,c);}public double getDouble(int c){checkPosition();return mWindow.getDouble(mPos,c);}
+ public boolean isNull(int c){checkPosition();return mWindow.getType(mPos,c)==FIELD_TYPE_NULL;}public boolean isBlob(int c){return getType(c)==FIELD_TYPE_BLOB;}public boolean isString(int c){return getType(c)==FIELD_TYPE_STRING;}public boolean isLong(int c){return getType(c)==FIELD_TYPE_INTEGER;}public boolean isFloat(int c){return getType(c)==FIELD_TYPE_FLOAT;}
+ public int getType(int c){checkPosition();return mWindow.getType(mPos,c);}
+ protected void checkPosition(){super.checkPosition();if(mWindow==null)throw new StaleDataException("Attempting to access a closed CursorWindow.Most probable cause: cursor is deactivated prior to calling this method.");}
+ public CursorWindow getWindow(){return mWindow;}public void setWindow(CursorWindow w){if(w!=mWindow){closeWindow();mWindow=w;}}public boolean hasWindow(){return mWindow!=null;}
+ protected void closeWindow(){if(mWindow!=null){mWindow.close();mWindow=null;}}protected void clearOrCreateWindow(String n){if(mWindow==null)mWindow=new CursorWindow(n);else mWindow.clear();}
+ protected void onDeactivateOrClose(){super.onDeactivateOrClose();closeWindow();}}
+//@android/database/MatrixCursor
+public class MatrixCursor extends AbstractCursor{final String[] columnNames;Object[] data;int rowCount;final int columnCount;
+ public MatrixCursor(String[] c,int cap){columnNames=c;columnCount=c.length;if(cap<1)cap=1;data=new Object[columnCount*cap];}public MatrixCursor(String[] c){this(c,16);}
+ Object get(int col){if(col<0||col>=columnCount)throw new CursorIndexOutOfBoundsException("Requested column: "+col+", # of columns: "+columnCount);if(mPos<0)throw new CursorIndexOutOfBoundsException("Before first row.");if(mPos>=rowCount)throw new CursorIndexOutOfBoundsException("After last row.");return data[mPos*columnCount+col];}
+ public RowBuilder newRow(){int row=rowCount++;ensure(rowCount*columnCount);return new RowBuilder(row);}
+ public void addRow(Object[] v){if(v.length!=columnCount)throw new IllegalArgumentException("columnNames.length = "+columnCount+", columnValues.length = "+v.length);int s=rowCount++*columnCount;ensure(s+columnCount);System.arraycopy(v,0,data,s,columnCount);}
+ public void addRow(Iterable<?> v){int s=rowCount*columnCount,e=s+columnCount;ensure(e);int cur=s;for(Object o:v){if(cur==e)throw new IllegalArgumentException("columnValues.size() > columnNames.length");data[cur++]=o;}if(cur!=e)throw new IllegalArgumentException("columnValues.size() < columnNames.length");rowCount++;}
+ void ensure(int n){if(n>data.length){Object[] o=data;int m=Math.max(data.length*2,n);data=new Object[m];System.arraycopy(o,0,data,0,o.length);}}
+ public class RowBuilder{final int row;final int end;int index;RowBuilder(int r){row=r;index=r*columnCount;end=index+columnCount;}
+  public RowBuilder add(Object v){if(index==end)throw new CursorIndexOutOfBoundsException("No more columns left.");data[index++]=v;return this;}
+  public RowBuilder add(String c,Object v){for(int i=0;i<columnNames.length;i++)if(c.equals(columnNames[i]))data[row*columnCount+i]=v;return this;}}
+ public int getCount(){return rowCount;}public String[] getColumnNames(){return columnNames;}
+ public String getString(int c){Object v=get(c);return v==null?null:v.toString();}
+ public short getShort(int c){Object v=get(c);if(v==null)return 0;if(v instanceof Number)return ((Number)v).shortValue();return Short.parseShort(v.toString());}
+ public int getInt(int c){Object v=get(c);if(v==null)return 0;if(v instanceof Number)return ((Number)v).intValue();return Integer.parseInt(v.toString());}
+ public long getLong(int c){Object v=get(c);if(v==null)return 0;if(v instanceof Number)return ((Number)v).longValue();return Long.parseLong(v.toString());}
+ public float getFloat(int c){Object v=get(c);if(v==null)return 0;if(v instanceof Number)return ((Number)v).floatValue();return Float.parseFloat(v.toString());}
+ public double getDouble(int c){Object v=get(c);if(v==null)return 0;if(v instanceof Number)return ((Number)v).doubleValue();return Double.parseDouble(v.toString());}
+ public byte[] getBlob(int c){return (byte[])get(c);}public int getType(int c){return DatabaseUtils.getTypeOfObject(get(c));}public boolean isNull(int c){return get(c)==null;}}
+//@android/database/CursorWrapper
+public class CursorWrapper implements Cursor{protected final Cursor mCursor;public CursorWrapper(Cursor c){mCursor=c;}public Cursor getWrappedCursor(){return mCursor;}
+ public void close(){mCursor.close();}public boolean isClosed(){return mCursor.isClosed();}public int getCount(){return mCursor.getCount();}public void deactivate(){mCursor.deactivate();}public boolean moveToFirst(){return mCursor.moveToFirst();}public int getColumnCount(){return mCursor.getColumnCount();}
+ public int getColumnIndex(String n){return mCursor.getColumnIndex(n);}public int getColumnIndexOrThrow(String n){return mCursor.getColumnIndexOrThrow(n);}public String getColumnName(int i){return mCursor.getColumnName(i);}public String[] getColumnNames(){return mCursor.getColumnNames();}
+ public double getDouble(int i){return mCursor.getDouble(i);}public void setExtras(Bundle b){mCursor.setExtras(b);}public Bundle getExtras(){return mCursor.getExtras();}public float getFloat(int i){return mCursor.getFloat(i);}public int getInt(int i){return mCursor.getInt(i);}public long getLong(int i){return mCursor.getLong(i);}public short getShort(int i){return mCursor.getShort(i);}public String getString(int i){return mCursor.getString(i);}
+ public void copyStringToBuffer(int i,CharArrayBuffer b){mCursor.copyStringToBuffer(i,b);}public byte[] getBlob(int i){return mCursor.getBlob(i);}public boolean getWantsAllOnMoveCalls(){return mCursor.getWantsAllOnMoveCalls();}public boolean isAfterLast(){return mCursor.isAfterLast();}public boolean isBeforeFirst(){return mCursor.isBeforeFirst();}public boolean isFirst(){return mCursor.isFirst();}public boolean isLast(){return mCursor.isLast();}
+ public int getType(int i){return mCursor.getType(i);}public boolean isNull(int i){return mCursor.isNull(i);}public boolean moveToLast(){return mCursor.moveToLast();}public boolean move(int o){return mCursor.move(o);}public boolean moveToPosition(int p){return mCursor.moveToPosition(p);}public boolean moveToNext(){return mCursor.moveToNext();}public int getPosition(){return mCursor.getPosition();}public boolean moveToPrevious(){return mCursor.moveToPrevious();}
+ public void registerContentObserver(ContentObserver o){mCursor.registerContentObserver(o);}public void registerDataSetObserver(android.database.DataSetObserver o){mCursor.registerDataSetObserver(o);}public boolean requery(){return mCursor.requery();}public Bundle respond(Bundle b){return mCursor.respond(b);}
+ public void setNotificationUri(ContentResolver r,android.net.Uri u){mCursor.setNotificationUri(r,u);}public void setNotificationUris(ContentResolver r,List<android.net.Uri> u){mCursor.setNotificationUris(r,u);}public android.net.Uri getNotificationUri(){return mCursor.getNotificationUri();}public List<android.net.Uri> getNotificationUris(){return mCursor.getNotificationUris();}
+ public void unregisterContentObserver(ContentObserver o){mCursor.unregisterContentObserver(o);}public void unregisterDataSetObserver(android.database.DataSetObserver o){mCursor.unregisterDataSetObserver(o);}}
+//@android/database/CrossProcessCursorWrapper
+public class CrossProcessCursorWrapper extends CursorWrapper implements CrossProcessCursor{public CrossProcessCursorWrapper(Cursor c){super(c);}public void fillWindow(int p,CursorWindow w){if(mCursor instanceof CrossProcessCursor){((CrossProcessCursor)mCursor).fillWindow(p,w);return;}DatabaseUtils.cursorFillWindow(mCursor,p,w);}public CursorWindow getWindow(){return mCursor instanceof CrossProcessCursor?((CrossProcessCursor)mCursor).getWindow():null;}public boolean onMove(int o,int n){return mCursor instanceof CrossProcessCursor?((CrossProcessCursor)mCursor).onMove(o,n):true;}}
+//@android/database/MergeCursor
+public class MergeCursor extends AbstractCursor{final Cursor[] cs;Cursor cur;final android.database.DataSetObserver obs=new android.database.DataSetObserver(){public void onChanged(){mPos=-1;}public void onInvalidated(){mPos=-1;}};
+ public MergeCursor(Cursor[] c){cs=c;cur=c.length>0?c[0]:null;for(Cursor x:c)if(x!=null)x.registerDataSetObserver(obs);for(Cursor x:c)if(x!=null){cur=x;break;}}
+ public int getCount(){int n=0;for(Cursor c:cs)if(c!=null)n+=c.getCount();return n;}
+ public boolean onMove(int o,int n){cur=null;int start=0;for(Cursor c:cs){if(c==null)continue;if(n<start+c.getCount()){cur=c;break;}start+=c.getCount();}if(cur!=null)return cur.moveToPosition(n-start);return false;}
+ public String getString(int c){return cur.getString(c);}public short getShort(int c){return cur.getShort(c);}public int getInt(int c){return cur.getInt(c);}public long getLong(int c){return cur.getLong(c);}public float getFloat(int c){return cur.getFloat(c);}public double getDouble(int c){return cur.getDouble(c);}public int getType(int c){return cur.getType(c);}public boolean isNull(int c){return cur.isNull(c);}public byte[] getBlob(int c){return cur.getBlob(c);}
+ public String[] getColumnNames(){return cur!=null?cur.getColumnNames():new String[0];}
+ public void deactivate(){for(Cursor c:cs)if(c!=null)c.deactivate();super.deactivate();}public void close(){for(Cursor c:cs)if(c!=null)c.close();super.close();}
+ public void registerContentObserver(ContentObserver o){for(Cursor c:cs)if(c!=null)c.registerContentObserver(o);}public void unregisterContentObserver(ContentObserver o){for(Cursor c:cs)if(c!=null)c.unregisterContentObserver(o);}
+ public void registerDataSetObserver(android.database.DataSetObserver o){for(Cursor c:cs)if(c!=null)c.registerDataSetObserver(o);}public void unregisterDataSetObserver(android.database.DataSetObserver o){for(Cursor c:cs)if(c!=null)c.unregisterDataSetObserver(o);}
+ public boolean requery(){for(Cursor c:cs)if(c!=null&&!c.requery())return false;return true;}}
+//@android/database/DatabaseUtils
+public class DatabaseUtils{public static final int STATEMENT_SELECT=1,STATEMENT_UPDATE=2,STATEMENT_ATTACH=3,STATEMENT_BEGIN=4,STATEMENT_COMMIT=5,STATEMENT_ABORT=6,STATEMENT_PRAGMA=7,STATEMENT_DDL=8,STATEMENT_UNPREPARED=9,STATEMENT_OTHER=99;
+ public static void appendEscapedSQLString(StringBuilder sb,String s){sb.append('\'');for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c=='\'')sb.append('\'');sb.append(c);}sb.append('\'');}
+ public static String sqlEscapeString(String v){StringBuilder b=new StringBuilder();appendEscapedSQLString(b,v);return b.toString();}
+ public static final void appendValueToSql(StringBuilder sql,Object v){if(v==null)sql.append("NULL");else if(v instanceof Boolean)sql.append(((Boolean)v)?'1':'0');else appendEscapedSQLString(sql,v.toString());}
+ public static String concatenateWhere(String a,String b){if(TextUtils.isEmpty(a))return b;if(TextUtils.isEmpty(b))return a;return "("+a+") AND ("+b+")";}
+ public static String[] appendSelectionArgs(String[] o,String[] n){if(o==null||o.length==0)return n;String[] r=new String[o.length+n.length];System.arraycopy(o,0,r,0,o.length);System.arraycopy(n,0,r,o.length,n.length);return r;}
+ public static int getTypeOfObject(Object o){if(o==null)return Cursor.FIELD_TYPE_NULL;if(o instanceof byte[])return Cursor.FIELD_TYPE_BLOB;if(o instanceof Float||o instanceof Double)return Cursor.FIELD_TYPE_FLOAT;if(o instanceof Long||o instanceof Integer||o instanceof Short||o instanceof Byte)return Cursor.FIELD_TYPE_INTEGER;return Cursor.FIELD_TYPE_STRING;}
+ public static void bindObjectToProgram(android.database.sqlite.SQLiteProgram p,int i,Object v){if(v==null)p.bindNull(i);else if(v instanceof Double||v instanceof Float)p.bindDouble(i,((Number)v).doubleValue());else if(v instanceof Number)p.bindLong(i,((Number)v).longValue());else if(v instanceof Boolean)p.bindLong(i,((Boolean)v)?1:0);else if(v instanceof byte[])p.bindBlob(i,(byte[])v);else p.bindString(i,v.toString());}
+ public static long queryNumEntries(android.database.sqlite.SQLiteDatabase db,String t){return queryNumEntries(db,t,null,null);}public static long queryNumEntries(android.database.sqlite.SQLiteDatabase db,String t,String s){return queryNumEntries(db,t,s,null);}
+ public static long queryNumEntries(android.database.sqlite.SQLiteDatabase db,String t,String s,String[] a){String w=!TextUtils.isEmpty(s)?" where "+s:"";return longForQuery(db,"select count(*) from "+t+w,a);}
+ public static boolean queryIsEmpty(android.database.sqlite.SQLiteDatabase db,String t){return longForQuery(db,"select exists(select 1 from "+t+")",null)==0;}
+ public static long longForQuery(android.database.sqlite.SQLiteDatabase db,String q,String[] a){android.database.sqlite.SQLiteStatement s=db.compileStatement(q);try{return longForQuery(s,a);}finally{s.close();}}
+ public static long longForQuery(android.database.sqlite.SQLiteStatement s,String[] a){s.bindAllArgsAsStrings(a);return s.simpleQueryForLong();}
+ public static String stringForQuery(android.database.sqlite.SQLiteDatabase db,String q,String[] a){android.database.sqlite.SQLiteStatement s=db.compileStatement(q);try{return stringForQuery(s,a);}finally{s.close();}}
+ public static String stringForQuery(android.database.sqlite.SQLiteStatement s,String[] a){s.bindAllArgsAsStrings(a);return s.simpleQueryForString();}
+ public static void cursorFillWindow(Cursor c,int p,CursorWindow w){if(p<0||p>=c.getCount())return;int old=c.getPosition();int n=c.getColumnCount();w.clear();w.setStartPosition(p);w.setNumColumns(n);if(c.moveToPosition(p)){do{if(!w.allocRow())break;for(int i=0;i<n;i++){int t=c.getType(i);boolean ok;switch(t){case Cursor.FIELD_TYPE_NULL:ok=w.putNull(p,i);break;case Cursor.FIELD_TYPE_INTEGER:ok=w.putLong(c.getLong(i),p,i);break;case Cursor.FIELD_TYPE_FLOAT:ok=w.putDouble(c.getDouble(i),p,i);break;case Cursor.FIELD_TYPE_BLOB:{byte[] v=c.getBlob(i);ok=v!=null?w.putBlob(v,p,i):w.putNull(p,i);break;}default:{String v=c.getString(i);ok=v!=null?w.putString(v,p,i):w.putNull(p,i);}}if(!ok){w.freeLastRow();break;}}p++;}while(c.moveToNext());}c.moveToPosition(old);}
+ public static void dumpCursor(Cursor c){dumpCursor(c,System.out);}
+ public static void dumpCursor(Cursor c,java.io.PrintStream s){s.println(">>>>> Dumping cursor "+c);if(c!=null){int p=c.getPosition();c.moveToPosition(-1);while(c.moveToNext())dumpCurrentRow(c,s);c.moveToPosition(p);}s.println("<<<<<");}
+ public static void dumpCursor(Cursor c,StringBuilder sb){sb.append(">>>>> Dumping cursor ").append(c).append('\n');if(c!=null){int p=c.getPosition();c.moveToPosition(-1);while(c.moveToNext())dumpCurrentRow(c,sb);c.moveToPosition(p);}sb.append("<<<<<\n");}
+ public static String dumpCursorToString(Cursor c){StringBuilder sb=new StringBuilder();dumpCursor(c,sb);return sb.toString();}
+ public static void dumpCurrentRow(Cursor c){dumpCurrentRow(c,System.out);}
+ public static void dumpCurrentRow(Cursor c,java.io.PrintStream s){s.print(dumpCurrentRowToString(c));}
+ public static void dumpCurrentRow(Cursor c,StringBuilder sb){String[] cols=c.getColumnNames();sb.append(c.getPosition()).append(" {\n");for(int i=0;i<cols.length;i++){String v;try{v=c.getString(i);}catch(RuntimeException e){v="<unprintable>";}sb.append("   ").append(cols[i]).append('=').append(v).append('\n');}sb.append("}\n");}
+ public static String dumpCurrentRowToString(Cursor c){StringBuilder sb=new StringBuilder();dumpCurrentRow(c,sb);return sb.toString();}
+ public static void cursorRowToContentValues(Cursor c,ContentValues v){String[] cols=c.getColumnNames();for(int i=0;i<cols.length;i++){if(c.getType(i)==Cursor.FIELD_TYPE_BLOB)v.put(cols[i],c.getBlob(i));else v.put(cols[i],c.getString(i));}}
+ public static void cursorStringToContentValues(Cursor c,String f,ContentValues v){cursorStringToContentValues(c,f,v,f);}public static void cursorStringToContentValues(Cursor c,String f,ContentValues v,String k){v.put(k,c.getString(c.getColumnIndexOrThrow(f)));}
+ public static void cursorIntToContentValues(Cursor c,String f,ContentValues v){cursorIntToContentValues(c,f,v,f);}public static void cursorIntToContentValues(Cursor c,String f,ContentValues v,String k){int i=c.getColumnIndex(f);if(!c.isNull(i))v.put(k,c.getInt(i));else v.put(k,(Integer)null);}
+ public static void cursorLongToContentValues(Cursor c,String f,ContentValues v){cursorLongToContentValues(c,f,v,f);}public static void cursorLongToContentValues(Cursor c,String f,ContentValues v,String k){int i=c.getColumnIndex(f);if(!c.isNull(i))v.put(k,Long.valueOf(c.getLong(i)));else v.put(k,(Long)null);}
+ public static void cursorDoubleToCursorValues(Cursor c,String f,ContentValues v){cursorDoubleToContentValues(c,f,v,f);}public static void cursorDoubleToContentValues(Cursor c,String f,ContentValues v,String k){int i=c.getColumnIndex(f);if(!c.isNull(i))v.put(k,c.getDouble(i));else v.put(k,(Double)null);}
+ public static void cursorStringToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getString(i));}
+ public static void cursorLongToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getLong(i));}
+ public static void cursorShortToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getShort(i));}
+ public static void cursorIntToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getInt(i));}
+ public static void cursorFloatToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getFloat(i));}
+ public static void cursorDoubleToContentValuesIfPresent(Cursor c,ContentValues v,String col){int i=c.getColumnIndex(col);if(i!=-1&&!c.isNull(i))v.put(col,c.getDouble(i));}
+ public static int getSqlStatementType(String sql){sql=sql.trim();if(sql.length()<3)return STATEMENT_OTHER;String p=sql.substring(0,3).toUpperCase(Locale.ROOT);if(p.equals("SEL"))return STATEMENT_SELECT;if(p.equals("INS")||p.equals("UPD")||p.equals("REP")||p.equals("DEL"))return STATEMENT_UPDATE;if(p.equals("ATT"))return STATEMENT_ATTACH;if(p.equals("COM")||p.equals("END"))return STATEMENT_COMMIT;if(p.equals("ROL"))return STATEMENT_ABORT;if(p.equals("BEG"))return STATEMENT_BEGIN;if(p.equals("PRA"))return STATEMENT_PRAGMA;if(p.equals("CRE")||p.equals("DRO")||p.equals("ALT"))return STATEMENT_DDL;if(p.equals("ANA")||p.equals("DET"))return STATEMENT_UNPREPARED;return STATEMENT_OTHER;}
+ public static void createDbFromSqlStatements(Context ctx,String name,int ver,String sqls){android.database.sqlite.SQLiteDatabase db=ctx.openOrCreateDatabase(name,0,null);for(String s:sqls.split(";\n"))if(!s.trim().isEmpty())db.execSQL(s);db.setVersion(ver);db.close();}
+ public static String getCollationKey(String s){return s==null?"":s.toLowerCase();}public static String getHexCollationKey(String s){StringBuilder b=new StringBuilder();for(char c:getCollationKey(s).toCharArray())b.append(Integer.toHexString(c));return b.toString();}
+ // the old helper for fast inserts
+ public static class InsertHelper{final android.database.sqlite.SQLiteDatabase db;final String table;ArrayList<String> cols;ContentValues cur;boolean replace;
+  public InsertHelper(android.database.sqlite.SQLiteDatabase d,String t){db=d;table=t;}
+  void cols(){if(cols!=null)return;cols=new ArrayList<String>();Cursor c=db.rawQuery("PRAGMA table_info("+table+")",null);try{while(c.moveToNext())cols.add(c.getString(1));}finally{c.close();}}
+  public int getColumnIndex(String k){cols();int i=cols.indexOf(k);if(i<0)throw new IllegalArgumentException("column '"+k+"' is invalid");return i+1;}
+  String col(int i){cols();return cols.get(i-1);}
+  public void bind(int i,double v){cur.put(col(i),v);}public void bind(int i,float v){cur.put(col(i),v);}public void bind(int i,long v){cur.put(col(i),v);}public void bind(int i,int v){cur.put(col(i),v);}public void bind(int i,boolean v){cur.put(col(i),v);}public void bindNull(int i){cur.putNull(col(i));}public void bind(int i,byte[] v){cur.put(col(i),v);}public void bind(int i,String v){cur.put(col(i),v);}
+  public long insert(ContentValues v){return db.insert(table,null,v);}public long replace(ContentValues v){return db.replace(table,null,v);}
+  public void prepareForInsert(){cur=new ContentValues();replace=false;}public void prepareForReplace(){cur=new ContentValues();replace=true;}
+  public long execute(){if(cur==null)throw new IllegalStateException("you must prepare this inserter before calling execute");try{return replace?db.replace(table,null,cur):db.insert(table,null,cur);}finally{cur=null;}}public void close(){}}}
+//@android/database/sqlite/SQLiteException
+import android.database.*;
+public class SQLiteException extends SQLException{public SQLiteException(){}public SQLiteException(String s){super(s);}public SQLiteException(String s,Throwable t){super(s,t);}}
+//@android/database/sqlite/SQLiteConstraintException
+import android.database.*;
+public class SQLiteConstraintException extends SQLiteException{public SQLiteConstraintException(){}public SQLiteConstraintException(String s){super(s);}}
+//@android/database/sqlite/SQLiteDatatypeMismatchException
+import android.database.*;
+public class SQLiteDatatypeMismatchException extends SQLiteException{public SQLiteDatatypeMismatchException(){}public SQLiteDatatypeMismatchException(String s){super(s);}}
+//@android/database/sqlite/SQLiteReadOnlyDatabaseException
+import android.database.*;
+public class SQLiteReadOnlyDatabaseException extends SQLiteException{public SQLiteReadOnlyDatabaseException(){}public SQLiteReadOnlyDatabaseException(String s){super(s);}}
+//@android/database/sqlite/SQLiteDatabaseCorruptException
+import android.database.*;
+public class SQLiteDatabaseCorruptException extends SQLiteException{public SQLiteDatabaseCorruptException(){}public SQLiteDatabaseCorruptException(String s){super(s);}}
+//@android/database/sqlite/SQLiteMisuseException
+import android.database.*;
+public class SQLiteMisuseException extends SQLiteException{public SQLiteMisuseException(){}public SQLiteMisuseException(String s){super(s);}}
+//@android/database/sqlite/SQLiteBindOrColumnIndexOutOfRangeException
+import android.database.*;
+public class SQLiteBindOrColumnIndexOutOfRangeException extends SQLiteException{public SQLiteBindOrColumnIndexOutOfRangeException(){}public SQLiteBindOrColumnIndexOutOfRangeException(String s){super(s);}}
+//@android/database/sqlite/SQLiteFullException
+import android.database.*;
+public class SQLiteFullException extends SQLiteException{public SQLiteFullException(){}public SQLiteFullException(String s){super(s);}}
+//@android/database/sqlite/SQLiteCantOpenDatabaseException
+import android.database.*;
+public class SQLiteCantOpenDatabaseException extends SQLiteException{public SQLiteCantOpenDatabaseException(){}public SQLiteCantOpenDatabaseException(String s){super(s);}public SQLiteCantOpenDatabaseException(String s,Throwable t){super(s,t);}}
+//@android/database/sqlite/SQLiteDoneException
+import android.database.*;
+public class SQLiteDoneException extends SQLiteException{public SQLiteDoneException(){}public SQLiteDoneException(String s){super(s);}}
+//@android/database/sqlite/SQLiteDiskIOException
+import android.database.*;
+public class SQLiteDiskIOException extends SQLiteException{public SQLiteDiskIOException(){}public SQLiteDiskIOException(String s){super(s);}}
+//@android/database/sqlite/SQLiteAbortException
+import android.database.*;
+public class SQLiteAbortException extends SQLiteException{public SQLiteAbortException(){}public SQLiteAbortException(String s){super(s);}}
+//@android/database/sqlite/SQLiteDatabaseLockedException
+import android.database.*;
+public class SQLiteDatabaseLockedException extends SQLiteException{public SQLiteDatabaseLockedException(){}public SQLiteDatabaseLockedException(String s){super(s);}}
+//@android/database/sqlite/SQLiteTableLockedException
+import android.database.*;
+public class SQLiteTableLockedException extends SQLiteException{public SQLiteTableLockedException(){}public SQLiteTableLockedException(String s){super(s);}}
+//@android/database/sqlite/SQLiteBlobTooBigException
+import android.database.*;
+public class SQLiteBlobTooBigException extends SQLiteException{public SQLiteBlobTooBigException(){}public SQLiteBlobTooBigException(String s){super(s);}}
+//@android/database/sqlite/SQLiteOutOfMemoryException
+import android.database.*;
+public class SQLiteOutOfMemoryException extends SQLiteException{public SQLiteOutOfMemoryException(){}public SQLiteOutOfMemoryException(String s){super(s);}}
+//@android/database/sqlite/SQLiteAccessPermException
+import android.database.*;
+public class SQLiteAccessPermException extends SQLiteException{public SQLiteAccessPermException(){}public SQLiteAccessPermException(String s){super(s);}}
+//@android/database/sqlite/SQLiteTransactionListener
+import android.database.*;
+public interface SQLiteTransactionListener{void onBegin();void onCommit();void onRollback();}
+//@android/database/sqlite/SQLiteCursorDriver
+import android.database.*;
+public interface SQLiteCursorDriver{android.database.Cursor query(SQLiteDatabase.CursorFactory f,String[] a);void cursorDeactivated();void cursorRequeried(android.database.Cursor c);void cursorClosed();void setBindArguments(String[] a);}
+//@android/database/sqlite/SQLiteClosable
+import android.database.*;
+public abstract class SQLiteClosable implements java.io.Closeable,AutoCloseable{int refs=1;public SQLiteClosable(){}
+ protected abstract void onAllReferencesReleased();protected void onAllReferencesReleasedFromContainer(){onAllReferencesReleased();}
+ public void acquireReference(){synchronized(this){if(refs<=0)throw new IllegalStateException("attempt to re-open an already-closed object: "+this);refs++;}}
+ public void releaseReference(){boolean r;synchronized(this){r=--refs==0;}if(r)onAllReferencesReleased();}
+ public void releaseReferenceFromContainer(){boolean r;synchronized(this){r=--refs==0;}if(r)onAllReferencesReleasedFromContainer();}
+ public void close(){releaseReference();}}
+//@android/database/sqlite/SQLiteDatabase
+import android.database.*;
+public final class SQLiteDatabase extends SQLiteClosable{
+ public interface CursorFactory{android.database.Cursor newCursor(SQLiteDatabase db,SQLiteCursorDriver d,String editTable,SQLiteQuery q);}
+ public interface CustomFunction{void callback(String[] a);}
+ public static final int CONFLICT_NONE=0,CONFLICT_ROLLBACK=1,CONFLICT_ABORT=2,CONFLICT_FAIL=3,CONFLICT_IGNORE=4,CONFLICT_REPLACE=5,OPEN_READWRITE=0,OPEN_READONLY=1,NO_LOCALIZED_COLLATORS=16,CREATE_IF_NECESSARY=268435456,ENABLE_WRITE_AHEAD_LOGGING=536870912,MAX_SQL_CACHE_SIZE=100,SQLITE_MAX_LIKE_PATTERN_LENGTH=50000;
+ public static final String JOURNAL_MODE_WAL="WAL",JOURNAL_MODE_PERSIST="PERSIST",JOURNAL_MODE_TRUNCATE="TRUNCATE",JOURNAL_MODE_MEMORY="MEMORY",JOURNAL_MODE_DELETE="DELETE",JOURNAL_MODE_OFF="OFF",SYNC_MODE_EXTRA="EXTRA",SYNC_MODE_FULL="FULL",SYNC_MODE_NORMAL="NORMAL",SYNC_MODE_OFF="OFF";
+ static final String[] CONFLICT_VALUES={""," OR ROLLBACK "," OR ABORT "," OR FAIL "," OR IGNORE "," OR REPLACE "};
+ final trios.sql.Db db;final String path;int flags;final CursorFactory factory;final android.database.DatabaseErrorHandler eh;boolean open=true;
+ SQLiteDatabase(String p,int f,CursorFactory c,android.database.DatabaseErrorHandler h){path=p==null||p.isEmpty()?":memory:":p;flags=f;factory=c;eh=h;try{db=trios.DbFiles.get(path);}catch(trios.sql.SqlErr e){throw err(e,null);}
+  if((f&OPEN_READONLY)==0&&(f&NO_LOCALIZED_COLLATORS)==0){synchronized(db){if(!db.tables.containsKey("android_metadata")){try{db.exec("CREATE TABLE android_metadata (locale TEXT)",null);db.exec("INSERT INTO android_metadata VALUES('en_US')",null);}catch(trios.sql.SqlErr e){}}}}}
+ // ---- opening
+ public static SQLiteDatabase openDatabase(String p,CursorFactory f,int fl){return openDatabase(p,f,fl,null);}
+ public static SQLiteDatabase openDatabase(String p,CursorFactory f,int fl,android.database.DatabaseErrorHandler h){if(p!=null&&!p.equals(":memory:")&&!p.isEmpty()){java.io.File file=new java.io.File(p);if(!file.exists()){if((fl&CREATE_IF_NECESSARY)==0||(fl&OPEN_READONLY)!=0)throw new SQLiteCantOpenDatabaseException("unknown error (code 14 SQLITE_CANTOPEN): Could not open database");java.io.File d=file.getParentFile();if(d!=null&&!d.exists())throw new SQLiteCantOpenDatabaseException("unknown error (code 14 SQLITE_CANTOPEN): Could not open database");}}return new SQLiteDatabase(p,fl,f,h);}
+ public static SQLiteDatabase openDatabase(java.io.File p,OpenParams o){return openDatabase(p.getPath(),o.f,o.flags,o.eh);}
+ public static SQLiteDatabase openOrCreateDatabase(java.io.File p,CursorFactory f){return openOrCreateDatabase(p.getPath(),f);}
+ public static SQLiteDatabase openOrCreateDatabase(String p,CursorFactory f){return openDatabase(p,f,CREATE_IF_NECESSARY,null);}
+ public static SQLiteDatabase openOrCreateDatabase(String p,CursorFactory f,android.database.DatabaseErrorHandler h){return openDatabase(p,f,CREATE_IF_NECESSARY,h);}
+ public static SQLiteDatabase create(CursorFactory f){return new SQLiteDatabase(null,CREATE_IF_NECESSARY,f,null);}
+ public static SQLiteDatabase createInMemory(OpenParams o){return new SQLiteDatabase(null,o.flags|CREATE_IF_NECESSARY,o.f,o.eh);}
+ public static boolean deleteDatabase(java.io.File f){trios.DbFiles.forget(f.getPath());boolean d=f.delete();new java.io.File(f.getPath()+"-journal").delete();new java.io.File(f.getPath()+"-shm").delete();new java.io.File(f.getPath()+"-wal").delete();return d;}
+ public static int releaseMemory(){return 0;}
+ protected void onAllReferencesReleased(){open=false;synchronized(db){if(db.owner==Thread.currentThread()&&!db.txs.isEmpty()){db.txs.clear();try{if(db.inTransaction())db.exec1("ROLLBACK",null);}catch(trios.sql.SqlErr e){}db.owner=null;db.notifyAll();}}db.flush();}
+ public boolean isOpen(){return open;}public boolean isReadOnly(){return (flags&OPEN_READONLY)!=0;}public boolean isInMemoryDatabase(){return ":memory:".equals(path);}public final String getPath(){return path;}public String toString(){return "SQLiteDatabase: "+path;}
+ // ---- errors
+ static SQLiteException err(trios.sql.SqlErr e,String sql){String m=e.getMessage()+" (code "+e.code+")"+(sql!=null?": , while compiling: "+sql:"");switch(e.code){case 19:return new SQLiteConstraintException(m);case 20:return new SQLiteDatatypeMismatchException(m);case 8:return new SQLiteReadOnlyDatabaseException(m);case 11:case 26:return new SQLiteDatabaseCorruptException(m);case 21:return new SQLiteMisuseException(m);case 25:return new SQLiteBindOrColumnIndexOutOfRangeException(m);case 13:return new SQLiteFullException(m);case 14:return new SQLiteCantOpenDatabaseException(m);}return new SQLiteException(m);}
+ // ---- running statements: one thread at a time while a transaction is open
+ void waitTurn(){Thread me=Thread.currentThread();synchronized(db){while(db.owner!=null&&db.owner!=me&&db.owner.isAlive()){try{db.wait(20);}catch(InterruptedException e){}}}}
+ trios.sql.Res run(String sql,Object[] args){acquireReference();try{waitTurn();if(isReadOnly()&&!db.isSelect(sql))throw new SQLiteReadOnlyDatabaseException("attempt to write a readonly database (code 8 SQLITE_READONLY)");Object[] a=args;if(a!=null){a=a.clone();for(int i=0;i<a.length;i++)a[i]=trios.sql.V.norm(a[i]);}return db.exec1(sql,a);}catch(trios.sql.SqlErr e){throw err(e,sql);}finally{releaseReference();}}
+ public void execSQL(String sql)throws SQLException{run(sql,null);}
+ public void execSQL(String sql,Object[] a)throws SQLException{if(a==null)throw new IllegalArgumentException("Empty bindArgs");SQLiteStatement s=new SQLiteStatement(this,sql,a);try{s.execute();}finally{s.close();}}
+ public void execPerConnectionSQL(String sql,Object[] a){if(a==null)run(sql,null);else execSQL(sql,a);}
+ public SQLiteStatement compileStatement(String sql)throws SQLException{acquireReference();try{return new SQLiteStatement(this,sql,null);}finally{releaseReference();}}
+ public void validateSql(String sql,CancellationSignal c){try{db.paramCount(sql);db.columns(sql);}catch(trios.sql.SqlErr e){throw err(e,sql);}}
+ // ---- queries
+ public android.database.Cursor query(boolean d,String t,String[] c,String s,String[] a,String g,String h,String o,String l){return queryWithFactory(null,d,t,c,s,a,g,h,o,l,null);}
+ public android.database.Cursor query(boolean d,String t,String[] c,String s,String[] a,String g,String h,String o,String l,CancellationSignal cs){return queryWithFactory(null,d,t,c,s,a,g,h,o,l,cs);}
+ public android.database.Cursor queryWithFactory(CursorFactory f,boolean d,String t,String[] c,String s,String[] a,String g,String h,String o,String l){return queryWithFactory(f,d,t,c,s,a,g,h,o,l,null);}
+ public android.database.Cursor queryWithFactory(CursorFactory f,boolean d,String t,String[] c,String s,String[] a,String g,String h,String o,String l,CancellationSignal cs){acquireReference();try{String sql=SQLiteQueryBuilder.buildQueryString(d,t,c,s,g,h,o,l);return rawQueryWithFactory(f,sql,a,findEditTable(t),cs);}finally{releaseReference();}}
+ public android.database.Cursor query(String t,String[] c,String s,String[] a,String g,String h,String o){return query(false,t,c,s,a,g,h,o,null);}
+ public android.database.Cursor query(String t,String[] c,String s,String[] a,String g,String h,String o,String l){return query(false,t,c,s,a,g,h,o,l);}
+ public android.database.Cursor rawQuery(String sql,String[] a){return rawQueryWithFactory(null,sql,a,null,null);}
+ public android.database.Cursor rawQuery(String sql,String[] a,CancellationSignal c){return rawQueryWithFactory(null,sql,a,null,c);}
+ public android.database.Cursor rawQueryWithFactory(CursorFactory f,String sql,String[] a,String t){return rawQueryWithFactory(f,sql,a,t,null);}
+ public android.database.Cursor rawQueryWithFactory(CursorFactory f,String sql,String[] a,String t,CancellationSignal c){acquireReference();try{SQLiteDirectCursorDriver d=new SQLiteDirectCursorDriver(this,sql,t,c);return d.query(f!=null?f:factory,a);}finally{releaseReference();}}
+ public static String findEditTable(String t){if(!TextUtils.isEmpty(t)){int s=t.indexOf(' '),c=t.indexOf(',');if(s>0&&(s<c||c<0))return t.substring(0,s);else if(c>0&&(c<s||s<0))return t.substring(0,c);return t;}throw new IllegalStateException("Invalid tables");}
+ // ---- changes
+ public long insert(String t,String n,ContentValues v){try{return insertWithOnConflict(t,n,v,CONFLICT_NONE);}catch(SQLException e){Log.e("SQLiteDatabase","Error inserting "+v+": "+e.getMessage());return -1;}}
+ public long insertOrThrow(String t,String n,ContentValues v)throws SQLException{return insertWithOnConflict(t,n,v,CONFLICT_NONE);}
+ public long replace(String t,String n,ContentValues v){try{return insertWithOnConflict(t,n,v,CONFLICT_REPLACE);}catch(SQLException e){Log.e("SQLiteDatabase","Error inserting "+v+": "+e.getMessage());return -1;}}
+ public long replaceOrThrow(String t,String n,ContentValues v)throws SQLException{return insertWithOnConflict(t,n,v,CONFLICT_REPLACE);}
+ public long insertWithOnConflict(String t,String n,ContentValues v,int alg){acquireReference();try{StringBuilder sql=new StringBuilder();sql.append("INSERT").append(CONFLICT_VALUES[alg]).append(" INTO ").append(t).append('(');Object[] a=null;int size=v!=null&&!v.isEmpty()?v.size():0;
+   if(size>0){a=new Object[size];int i=0;for(String c:v.keySet()){sql.append(i>0?",":"").append(c);a[i++]=v.get(c);}sql.append(')').append(" VALUES (");for(i=0;i<size;i++)sql.append(i>0?",?":"?");}else sql.append(n).append(") VALUES (NULL");sql.append(')');
+   SQLiteStatement s=new SQLiteStatement(this,sql.toString(),a);try{return s.executeInsert();}finally{s.close();}}finally{releaseReference();}}
+ public int delete(String t,String w,String[] a){acquireReference();try{SQLiteStatement s=new SQLiteStatement(this,"DELETE FROM "+t+(!TextUtils.isEmpty(w)?" WHERE "+w:""),a);try{return s.executeUpdateDelete();}finally{s.close();}}finally{releaseReference();}}
+ public int update(String t,ContentValues v,String w,String[] a){return updateWithOnConflict(t,v,w,a,CONFLICT_NONE);}
+ public int updateWithOnConflict(String t,ContentValues v,String w,String[] wa,int alg){if(v==null||v.isEmpty())throw new IllegalArgumentException("Empty values");acquireReference();try{StringBuilder sql=new StringBuilder(120);sql.append("UPDATE ").append(CONFLICT_VALUES[alg]).append(t).append(" SET ");int n=v.size(),na=wa==null?n:n+wa.length;Object[] a=new Object[na];int i=0;for(String c:v.keySet()){sql.append(i>0?",":"").append(c);a[i++]=v.get(c);sql.append("=?");}
+   if(wa!=null)for(i=n;i<na;i++)a[i]=wa[i-n];if(!TextUtils.isEmpty(w))sql.append(" WHERE ").append(w);SQLiteStatement s=new SQLiteStatement(this,sql.toString(),a);try{return s.executeUpdateDelete();}finally{s.close();}}finally{releaseReference();}}
+ // ---- transactions (nested ones commit only if every level was marked successful)
+ public void beginTransaction(){begin(null);}public void beginTransactionNonExclusive(){begin(null);}public void beginTransactionWithListener(SQLiteTransactionListener l){begin(l);}public void beginTransactionWithListenerNonExclusive(SQLiteTransactionListener l){begin(l);}public void beginTransactionReadOnly(){begin(null);}public void beginTransactionWithListenerReadOnly(SQLiteTransactionListener l){begin(l);}
+ void begin(SQLiteTransactionListener l){acquireReference();try{Thread me=Thread.currentThread();synchronized(db){while(db.owner!=null&&db.owner!=me&&db.owner.isAlive()){try{db.wait(20);}catch(InterruptedException e){}}if(db.owner!=me){db.owner=me;db.txs.clear();}if(db.txs.isEmpty()){try{if(!db.inTransaction())db.exec1("BEGIN",null);}catch(trios.sql.SqlErr e){db.owner=null;throw err(e,null);}}db.txs.add(new Object[]{false,false,l});}
+   if(l!=null){try{l.onBegin();}catch(RuntimeException e){endTransaction();throw e;}}}finally{releaseReference();}}
+ Object[] top(){if(db.owner!=Thread.currentThread()||db.txs.isEmpty())throw new IllegalStateException("Cannot perform this operation because there is no current transaction.");return db.txs.get(db.txs.size()-1);}
+ public void setTransactionSuccessful(){Object[] t=top();if((Boolean)t[0])throw new IllegalStateException("Cannot perform this operation because the transaction has already been marked successful.  The only thing you can do now is call endTransaction().");t[0]=true;}
+ public void endTransaction(){acquireReference();try{Object[] t=top();boolean ok=(Boolean)t[0]&&!(Boolean)t[1];SQLiteTransactionListener l=(SQLiteTransactionListener)t[2];RuntimeException ex=null;if(l!=null){try{if(ok)l.onCommit();else l.onRollback();}catch(RuntimeException e){ex=e;ok=false;}}
+   synchronized(db){db.txs.remove(db.txs.size()-1);if(!db.txs.isEmpty()){if(!ok)db.txs.get(db.txs.size()-1)[1]=true;}else{try{if(db.inTransaction())db.exec1(ok?"COMMIT":"ROLLBACK",null);}catch(trios.sql.SqlErr e){if(ex==null)ex=err(e,null);}finally{db.owner=null;db.notifyAll();}}}if(ex!=null)throw ex;}finally{releaseReference();}}
+ public boolean inTransaction(){return db.owner==Thread.currentThread()&&!db.txs.isEmpty();}public boolean isDbLockedByCurrentThread(){return db.owner==Thread.currentThread();}public boolean isDbLockedByOtherThreads(){return db.owner!=null&&db.owner!=Thread.currentThread();}
+ public boolean yieldIfContended(){return false;}public boolean yieldIfContendedSafely(){return false;}public boolean yieldIfContendedSafely(long ms){return false;}
+ // ---- settings
+ public int getVersion(){return (int)android.database.DatabaseUtils.longForQuery(this,"PRAGMA user_version;",null);}public void setVersion(int v){execSQL("PRAGMA user_version = "+v);}
+ public long getMaximumSize(){return 1073741823L*4096;}public long setMaximumSize(long n){return n;}public long getPageSize(){return 4096;}public void setPageSize(long n){}
+ public boolean needUpgrade(int v){return v>getVersion();}public void setLocale(Locale l){}public void setMaxSqlCacheSize(int n){}public void setLockingEnabled(boolean b){}public void setForeignKeyConstraintsEnabled(boolean b){}
+ public boolean enableWriteAheadLogging(){flags|=ENABLE_WRITE_AHEAD_LOGGING;return true;}public void disableWriteAheadLogging(){flags&=~ENABLE_WRITE_AHEAD_LOGGING;}public boolean isWriteAheadLoggingEnabled(){return (flags&ENABLE_WRITE_AHEAD_LOGGING)!=0;}
+ public List<android.util.Pair<String,String>> getAttachedDbs(){ArrayList<android.util.Pair<String,String>> l=new ArrayList<android.util.Pair<String,String>>();l.add(new android.util.Pair<String,String>("main",path));return l;}
+ public boolean isDatabaseIntegrityOk(){return true;}public Map<String,String> getSyncedTables(){return new HashMap<String,String>();}public void markTableSyncable(String t,String d){}public void markTableSyncable(String t,String k,String d){}
+ public void addCustomFunction(String n,int a,CustomFunction f){}public void reopenReadWrite(){flags&=~OPEN_READONLY;}
+ public static final class OpenParams{final int flags;final CursorFactory f;final android.database.DatabaseErrorHandler eh;final String jm,sm;OpenParams(Builder b){flags=b.flags;f=b.f;eh=b.eh;jm=b.jm;sm=b.sm;}
+  public int getOpenFlags(){return flags;}public CursorFactory getCursorFactory(){return f;}public android.database.DatabaseErrorHandler getErrorHandler(){return eh;}public int getLookasideSlotSize(){return -1;}public int getLookasideSlotCount(){return -1;}public long getIdleConnectionTimeout(){return -1;}public String getJournalMode(){return jm;}public String getSynchronousMode(){return sm;}
+  public static final class Builder{int flags;CursorFactory f;android.database.DatabaseErrorHandler eh;String jm,sm;public Builder(){}public Builder(OpenParams p){flags=p.flags;f=p.f;eh=p.eh;jm=p.jm;sm=p.sm;}
+   public Builder setLookasideConfig(int a,int b){return this;}public Builder setOpenFlags(int x){flags=x;return this;}public Builder addOpenFlags(int x){flags|=x;return this;}public Builder removeOpenFlags(int x){flags&=~x;return this;}public Builder setCursorFactory(CursorFactory x){f=x;return this;}public Builder setErrorHandler(android.database.DatabaseErrorHandler x){eh=x;return this;}public Builder setIdleConnectionTimeout(long t){return this;}public Builder setJournalMode(String m){jm=m;return this;}public Builder setSynchronousMode(String m){sm=m;return this;}
+   public void setWriteAheadLoggingEnabled(boolean b){if(b)flags|=ENABLE_WRITE_AHEAD_LOGGING;else flags&=~ENABLE_WRITE_AHEAD_LOGGING;}public boolean isWriteAheadLoggingEnabled(){return (flags&ENABLE_WRITE_AHEAD_LOGGING)!=0;}public OpenParams build(){return new OpenParams(this);}}}}
+//@android/database/sqlite/SQLiteProgram
+import android.database.*;
+public abstract class SQLiteProgram extends SQLiteClosable{final SQLiteDatabase db;final String sql;final int np;final Object[] args;
+ SQLiteProgram(SQLiteDatabase d,String s,Object[] a,CancellationSignal c){db=d;sql=s.trim();int n;try{n=d.db.paramCount(sql);}catch(trios.sql.SqlErr e){throw SQLiteDatabase.err(e,sql);}np=n;if(a!=null&&a.length>np)throw new IllegalArgumentException("Too many bind arguments.  "+a.length+" arguments were provided but the statement needs "+np+" arguments.");args=new Object[np];if(a!=null)System.arraycopy(a,0,args,0,a.length);d.acquireReference();}
+ public final SQLiteDatabase getDatabase(){return db;}final String getSql(){return sql;}final Object[] getBindArgs(){return args;}public final int getUniqueId(){return -1;}
+ void bind(int i,Object v){if(i<1||i>np)throw new IllegalArgumentException("Cannot bind argument at index "+i+" because the index is out of range.  The statement has "+np+" parameters.");args[i-1]=v;}
+ public void bindNull(int i){bind(i,null);}public void bindLong(int i,long v){bind(i,v);}public void bindDouble(int i,double v){bind(i,v);}
+ public void bindString(int i,String v){if(v==null)throw new IllegalArgumentException("the bind value at index "+i+" is null");bind(i,v);}public void bindBlob(int i,byte[] v){if(v==null)throw new IllegalArgumentException("the bind value at index "+i+" is null");bind(i,v);}
+ public void clearBindings(){Arrays.fill(args,null);}public void bindAllArgsAsStrings(String[] a){if(a!=null)for(int i=a.length;i!=0;i--)bindString(i,a[i-1]);}
+ trios.sql.Res run(){return db.run(sql,args);}
+ protected void onAllReferencesReleased(){db.releaseReference();}public final void onAllReferencesReleasedFromContainer(){onAllReferencesReleased();}}
+//@android/database/sqlite/SQLiteStatement
+import android.database.*;
+public final class SQLiteStatement extends SQLiteProgram{SQLiteStatement(SQLiteDatabase d,String s,Object[] a){super(d,s,a,null);}
+ public void execute(){run();}public int executeUpdateDelete(){return run().changes;}public long executeInsert(){trios.sql.Res r=run();return r.changes>0?db.db.lastRowid:-1;}
+ public long simpleQueryForLong(){trios.sql.Res r=run();if(r.rows.isEmpty()||r.rows.get(0).length==0)throw new SQLiteDoneException("not an error (code 101 SQLITE_DONE)");return trios.sql.V.toLong(r.rows.get(0)[0]);}
+ public String simpleQueryForString(){trios.sql.Res r=run();if(r.rows.isEmpty()||r.rows.get(0).length==0)throw new SQLiteDoneException("not an error (code 101 SQLITE_DONE)");Object v=r.rows.get(0)[0];return v==null?null:v instanceof Double?android.database.CursorWindow.g((Double)v):trios.sql.V.text(v);}
+ public ParcelFileDescriptor simpleQueryForBlobFileDescriptor(){return null;}public String toString(){return "SQLiteProgram: "+sql;}}
+//@android/database/sqlite/SQLiteQuery
+import android.database.*;
+public final class SQLiteQuery extends SQLiteProgram{SQLiteQuery(SQLiteDatabase d,String s,CancellationSignal c){super(d,s,null,c);}public String toString(){return "SQLiteQuery: "+sql;}}
+//@android/database/sqlite/SQLiteDirectCursorDriver
+import android.database.*;
+public final class SQLiteDirectCursorDriver implements SQLiteCursorDriver{final SQLiteDatabase db;final String table,sql;final CancellationSignal cs;SQLiteQuery q;
+ public SQLiteDirectCursorDriver(SQLiteDatabase d,String s,String t,CancellationSignal c){db=d;sql=s;table=t;cs=c;}
+ public android.database.Cursor query(SQLiteDatabase.CursorFactory f,String[] a){SQLiteQuery query=new SQLiteQuery(db,sql,cs);android.database.Cursor c;try{query.bindAllArgsAsStrings(a);c=f==null?new SQLiteCursor(this,table,query):f.newCursor(db,this,table,query);}catch(RuntimeException e){query.close();throw e;}q=query;return c;}
+ public void cursorClosed(){}public void setBindArguments(String[] a){q.bindAllArgsAsStrings(a);}public void cursorDeactivated(){}public void cursorRequeried(android.database.Cursor c){}public String toString(){return "SQLiteDirectCursorDriver: "+sql;}}
+//@android/database/sqlite/SQLiteCursor
+import android.database.*;
+public class SQLiteCursor extends android.database.AbstractWindowedCursor{final String table;final String[] cols;final SQLiteQuery q;final SQLiteCursorDriver drv;int count=-1;HashMap<String,Integer> map;
+ public SQLiteCursor(SQLiteDatabase db,SQLiteCursorDriver d,String t,SQLiteQuery q){this(d,t,q);}
+ public SQLiteCursor(SQLiteCursorDriver d,String t,SQLiteQuery q){if(q==null)throw new IllegalArgumentException("query object cannot be null");drv=d;table=t;this.q=q;String[] c;try{c=q.db.db.columns(q.sql);}catch(trios.sql.SqlErr e){throw SQLiteDatabase.err(e,q.sql);}if(c==null){fill();c=lastCols;}cols=c;}
+ String[] lastCols;
+ void fill(){trios.sql.Res r=q.run();lastCols=r.cols;android.database.CursorWindow w=new android.database.CursorWindow(q.sql);w.setNumColumns(r.cols.length);w.rows=r.rows;setWindow(w);count=r.rows.size();}
+ public SQLiteDatabase getDatabase(){return q.getDatabase();}
+ public boolean onMove(int o,int n){if(mWindow==null||count<0)fill();return true;}
+ public int getCount(){if(count==-1)fill();return count;}
+ public int getColumnIndex(String n){if(map==null){map=new HashMap<String,Integer>();for(int i=0;i<cols.length;i++)map.put(cols[i],i);}int p=n.lastIndexOf('.');if(p!=-1)n=n.substring(p+1);Integer i=map.get(n);if(i!=null)return i;for(int k=0;k<cols.length;k++)if(cols[k].equalsIgnoreCase(n))return k;return -1;}
+ public String[] getColumnNames(){return cols;}
+ public void deactivate(){super.deactivate();drv.cursorDeactivated();}
+ public void close(){super.close();synchronized(this){q.close();drv.cursorClosed();}}
+ public boolean requery(){if(isClosed())return false;synchronized(this){if(!q.getDatabase().isOpen())return false;if(mWindow!=null)mWindow.clear();mPos=-1;count=-1;drv.cursorRequeried(this);}try{return super.requery();}catch(IllegalStateException e){return false;}}
+ public void setWindow(android.database.CursorWindow w){super.setWindow(w);}public void setSelectionArguments(String[] a){drv.setBindArguments(a);}public void setFillWindowForwardOnly(boolean b){}}
+//@android/database/sqlite/SQLiteQueryBuilder
+import android.database.*;
+public class SQLiteQueryBuilder{Map<String,String> proj;String tables="";StringBuilder where;boolean distinct,strict,strictCols,strictGrammar;SQLiteDatabase.CursorFactory factory;
+ public SQLiteQueryBuilder(){}
+ public void setDistinct(boolean d){distinct=d;}public boolean isDistinct(){return distinct;}public String getTables(){return tables;}public void setTables(String t){tables=t;}
+ public void appendWhere(CharSequence s){if(where==null)where=new StringBuilder(s.length()+16);where.append(s);}
+ public void appendWhereEscapeString(String s){if(where==null)where=new StringBuilder(s.length()+16);android.database.DatabaseUtils.appendEscapedSQLString(where,s);}
+ public void appendWhereStandalone(CharSequence s){if(where==null)where=new StringBuilder(s.length()+16);if(where.length()>0)where.append(" AND ");where.append('(').append(s).append(')');}
+ public void setProjectionMap(Map<String,String> m){proj=m;}public Map<String,String> getProjectionMap(){return proj;}public void setCursorFactory(SQLiteDatabase.CursorFactory f){factory=f;}public SQLiteDatabase.CursorFactory getCursorFactory(){return factory;}
+ public void setStrict(boolean b){strict=b;}public boolean isStrict(){return strict;}public void setStrictColumns(boolean b){strictCols=b;}public boolean isStrictColumns(){return strictCols;}public void setStrictGrammar(boolean b){strictGrammar=b;}public boolean isStrictGrammar(){return strictGrammar;}
+ public static String buildQueryString(boolean distinct,String tables,String[] cols,String where,String groupBy,String having,String orderBy,String limit){if(TextUtils.isEmpty(groupBy)&&!TextUtils.isEmpty(having))throw new IllegalArgumentException("HAVING clauses are only permitted when using a groupBy clause");
+  StringBuilder q=new StringBuilder(120);q.append("SELECT ");if(distinct)q.append("DISTINCT ");if(cols!=null&&cols.length!=0)appendColumns(q,cols);else q.append("* ");q.append("FROM ").append(tables);appendClause(q," WHERE ",where);appendClause(q," GROUP BY ",groupBy);appendClause(q," HAVING ",having);appendClause(q," ORDER BY ",orderBy);appendClause(q," LIMIT ",limit);return q.toString();}
+ static void appendClause(StringBuilder s,String name,String c){if(!TextUtils.isEmpty(c)){s.append(name);s.append(c);}}
+ public static void appendColumns(StringBuilder s,String[] cols){int n=cols.length;for(int i=0;i<n;i++){String c=cols[i];if(c!=null){if(i>0)s.append(", ");s.append(c);}}s.append(' ');}
+ public android.database.Cursor query(SQLiteDatabase db,String[] p,String s,String[] a,String g,String h,String o){return query(db,p,s,a,g,h,o,null,null);}
+ public android.database.Cursor query(SQLiteDatabase db,String[] p,String s,String[] a,String g,String h,String o,String l){return query(db,p,s,a,g,h,o,l,null);}
+ public android.database.Cursor query(SQLiteDatabase db,String[] p,String s,String[] a,String g,String h,String o,String l,CancellationSignal cs){if(tables==null)return null;String sql=buildQuery(p,s,g,h,o,l);return db.rawQueryWithFactory(factory,sql,a,SQLiteDatabase.findEditTable(tables),cs);}
+ public String buildQuery(String[] p,String s,String g,String h,String o,String l){return buildQueryString(distinct,tables,computeProjection(p),computeWhere(s),g,h,o,l);}
+ public String buildQuery(String[] p,String s,String[] a,String g,String h,String o,String l){return buildQuery(p,s,g,h,o,l);}
+ public String computeWhere(String s){boolean hi=where!=null&&where.length()>0,he=!TextUtils.isEmpty(s);if(hi||he){StringBuilder b=new StringBuilder();if(hi)b.append('(').append(where).append(')');if(hi&&he)b.append(" AND ");if(he)b.append('(').append(s).append(')');return b.toString();}return null;}
+ public String[] computeProjection(String[] p){if(p!=null&&p.length>0){if(proj!=null){String[] r=new String[p.length];for(int i=0;i<p.length;i++){String c=p[i];String v=proj.get(c);if(v!=null){r[i]=v;continue;}if(!strict&&(c.contains(" AS ")||c.contains(" as "))){r[i]=c;continue;}throw new IllegalArgumentException("Invalid column "+c);}return r;}return p;}
+  if(proj!=null){ArrayList<String> r=new ArrayList<String>();for(Map.Entry<String,String> e:proj.entrySet()){if(e.getKey().equals("_count"))continue;r.add(e.getValue());}return r.toArray(new String[0]);}return null;}
+ public String buildUnionSubQuery(String type,String[] uc,Set<String> present,int off,String tv,String s,String g,String h){int n=uc.length;String[] p=new String[n];for(int i=0;i<n;i++){String c=uc[i];if(c.equals(type))p[i]="'"+tv+"' AS "+type;else if(i<=off||present.contains(c))p[i]=c;else p[i]="NULL AS "+c;}return buildQuery(p,s,g,h,null,null);}
+ public String buildUnionSubQuery(String type,String[] uc,Set<String> present,int off,String tv,String s,String[] a,String g,String h){return buildUnionSubQuery(type,uc,present,off,tv,s,g,h);}
+ public String buildUnionQuery(String[] sub,String o,String l){StringBuilder q=new StringBuilder(128);int n=sub.length;String u=distinct?" UNION ":" UNION ALL ";for(int i=0;i<n;i++){if(i>0)q.append(u);q.append(sub[i]);}appendClause(q," ORDER BY ",o);appendClause(q," LIMIT ",l);return q.toString();}
+ public long insert(SQLiteDatabase db,ContentValues v){return db.insert(tables,null,v);}
+ public int update(SQLiteDatabase db,ContentValues v,String s,String[] a){return db.update(tables,v,computeWhere(s),a);}
+ public int delete(SQLiteDatabase db,String s,String[] a){return db.delete(tables,computeWhere(s),a);}}
+//@android/database/sqlite/SQLiteOpenHelper
+import android.database.*;
+public abstract class SQLiteOpenHelper implements AutoCloseable{final Context c;final String n;final int v,minV;final SQLiteDatabase.CursorFactory f;final android.database.DatabaseErrorHandler eh;SQLiteDatabase db;boolean init,wal;int extra;
+ public SQLiteOpenHelper(Context c,String n,SQLiteDatabase.CursorFactory f,int v){this(c,n,f,v,0,null);}
+ public SQLiteOpenHelper(Context c,String n,SQLiteDatabase.CursorFactory f,int v,android.database.DatabaseErrorHandler h){this(c,n,f,v,0,h);}
+ public SQLiteOpenHelper(Context c,String n,int v,SQLiteDatabase.OpenParams p){this(c,n,p.getCursorFactory(),v,0,p.getErrorHandler());extra=p.getOpenFlags();}
+ public SQLiteOpenHelper(Context c,String n,SQLiteDatabase.CursorFactory f,int v,int min,android.database.DatabaseErrorHandler h){if(v<1)throw new IllegalArgumentException("Version must be >= 1, was "+v);this.c=c;this.n=n;this.f=f;this.v=v;minV=Math.max(0,min);eh=h;}
+ public String getDatabaseName(){return n;}public void setWriteAheadLoggingEnabled(boolean b){wal=b;if(db!=null&&db.isOpen()){if(b)db.enableWriteAheadLogging();else db.disableWriteAheadLogging();}}
+ public void setLookasideConfig(int a,int b){}public void setOpenParams(SQLiteDatabase.OpenParams p){extra=p.getOpenFlags();}public void setIdleConnectionTimeout(long t){}
+ public SQLiteDatabase getWritableDatabase(){synchronized(this){return get(true);}}public SQLiteDatabase getReadableDatabase(){synchronized(this){return get(false);}}
+ java.io.File file(){return n.startsWith("/")?new java.io.File(n):c.getDatabasePath(n);}
+ SQLiteDatabase get(boolean w){if(db!=null){if(!db.isOpen())db=null;else return db;}if(init)throw new IllegalStateException("getDatabase called recursively");SQLiteDatabase d=null;try{init=true;if(n==null)d=SQLiteDatabase.create(null);else{java.io.File p=file();java.io.File dir=p.getParentFile();if(dir!=null)dir.mkdirs();d=SQLiteDatabase.openDatabase(p.getPath(),f,SQLiteDatabase.CREATE_IF_NECESSARY|(extra&~SQLiteDatabase.OPEN_READONLY),eh);}
+   if(wal)d.enableWriteAheadLogging();onConfigure(d);int ver=d.getVersion();
+   if(ver!=v){if(ver>0&&ver<minV){java.io.File p=file();onBeforeDelete(d);d.close();SQLiteDatabase.deleteDatabase(p);init=false;return get(w);}
+    d.beginTransaction();try{if(ver==0)onCreate(d);else if(ver>v)onDowngrade(d,ver,v);else onUpgrade(d,ver,v);d.setVersion(v);d.setTransactionSuccessful();}finally{d.endTransaction();}}
+   onOpen(d);db=d;return d;}finally{init=false;if(d!=null&&d!=db)d.close();}}
+ public synchronized void close(){if(init)throw new IllegalStateException("Closed during initialization");if(db!=null&&db.isOpen()){db.close();db=null;}}
+ public void onConfigure(SQLiteDatabase d){}public void onBeforeDelete(SQLiteDatabase d){}public abstract void onCreate(SQLiteDatabase d);public abstract void onUpgrade(SQLiteDatabase d,int o,int n);
+ public void onDowngrade(SQLiteDatabase d,int o,int n){throw new SQLiteException("Can't downgrade database from version "+o+" to "+n);}public void onOpen(SQLiteDatabase d){}}
+//@android/content/pm/ProviderInfo
+public final class ProviderInfo extends ComponentInfo{public String authority,readPermission,writePermission;public boolean grantUriPermissions,forceUriPermissions,multiprocess,isSyncable;public int initOrder,flags;public ProviderInfo(){}public ProviderInfo(ProviderInfo o){name=o.name;packageName=o.packageName;authority=o.authority;readPermission=o.readPermission;writePermission=o.writePermission;}public int describeContents(){return 0;}public void writeToParcel(Parcel p,int f){}public String toString(){return "ContentProviderInfo{name="+authority+" className="+name+"}";}}
+//@android/content/OperationApplicationException
+public class OperationApplicationException extends Exception{int n;public OperationApplicationException(){}public OperationApplicationException(String s){super(s);}public OperationApplicationException(String s,Throwable t){super(s,t);}public OperationApplicationException(Throwable t){super(t);}public OperationApplicationException(String s,int n){super(s);this.n=n;}public int getNumSuccessfulYieldPoints(){return n;}}
+//@android/content/ContentProviderResult
+public class ContentProviderResult implements Parcelable{public final android.net.Uri uri;public final Integer count;public final Bundle extras;public final Throwable exception;
+ public ContentProviderResult(android.net.Uri u){uri=u;count=null;extras=null;exception=null;}public ContentProviderResult(int c){uri=null;count=c;extras=null;exception=null;}public ContentProviderResult(Bundle b){uri=null;count=null;extras=b;exception=null;}public ContentProviderResult(Throwable t){uri=null;count=null;extras=null;exception=t;}
+ public int describeContents(){return 0;}public void writeToParcel(Parcel p,int f){}public String toString(){return uri!=null?"ContentProviderResult(uri="+uri+")":"ContentProviderResult(count="+count+")";}}
+//@android/content/ContentProviderOperation
+public class ContentProviderOperation implements Parcelable{public static final int TYPE_INSERT=1,TYPE_UPDATE=2,TYPE_DELETE=3,TYPE_ASSERT=4,TYPE_CALL=5;final int type;final android.net.Uri uri;final ContentValues values;final String sel;final String[] args;final Integer expected;final ContentValues vback;final Map<Integer,Integer> sback;final boolean yield;
+ ContentProviderOperation(Builder b){type=b.type;uri=b.uri;values=b.values;sel=b.sel;args=b.args;expected=b.expected;vback=b.vback;sback=b.sback;yield=b.yield;}
+ public static Builder newInsert(android.net.Uri u){return new Builder(TYPE_INSERT,u);}public static Builder newUpdate(android.net.Uri u){return new Builder(TYPE_UPDATE,u);}public static Builder newDelete(android.net.Uri u){return new Builder(TYPE_DELETE,u);}public static Builder newAssertQuery(android.net.Uri u){return new Builder(TYPE_ASSERT,u);}
+ public android.net.Uri getUri(){return uri;}public int getType(){return type;}public boolean isYieldAllowed(){return yield;}public boolean isInsert(){return type==TYPE_INSERT;}public boolean isUpdate(){return type==TYPE_UPDATE;}public boolean isDelete(){return type==TYPE_DELETE;}public boolean isAssertQuery(){return type==TYPE_ASSERT;}public boolean isWriteOperation(){return type==TYPE_INSERT||type==TYPE_UPDATE||type==TYPE_DELETE;}public boolean isReadOperation(){return type==TYPE_ASSERT;}
+ static long backValue(ContentProviderResult[] r,int n,int i){if(i>=n)throw new ArrayIndexOutOfBoundsException("asked for back ref "+i+" but there are only "+n+" back refs");ContentProviderResult x=r[i];return x.uri!=null?ContentUris.parseId(x.uri):x.count;}
+ public ContentValues resolveValueBackReferences(ContentProviderResult[] r,int n){if(vback==null||vback.size()==0)return values;ContentValues v=values==null?new ContentValues():new ContentValues(values);for(Map.Entry<String,Object> e:vback.valueSet()){Integer i=(Integer)e.getValue();v.put(e.getKey(),backValue(r,n,i));}return v;}
+ public String[] resolveSelectionArgsBackReferences(ContentProviderResult[] r,int n){if(sback==null||sback.isEmpty())return args;String[] a=args==null?new String[0]:args.clone();for(Map.Entry<Integer,Integer> e:sback.entrySet())a[e.getKey()]=String.valueOf(backValue(r,n,e.getValue()));return a;}
+ public ContentProviderResult apply(ContentProvider p,ContentProviderResult[] back,int n)throws OperationApplicationException{ContentValues v=resolveValueBackReferences(back,n);String[] a=resolveSelectionArgsBackReferences(back,n);
+  if(type==TYPE_INSERT){android.net.Uri r=p.insert(uri,v);if(r==null)throw new OperationApplicationException("insert failed");return new ContentProviderResult(r);}int c;if(type==TYPE_DELETE)c=p.delete(uri,sel,a);else if(type==TYPE_UPDATE)c=p.update(uri,v,sel,a);else{String[] proj=null;if(v!=null)proj=v.keySet().toArray(new String[0]);android.database.Cursor cu=p.query(uri,proj,sel,a,null);try{c=cu.getCount();if(proj!=null)while(cu.moveToNext())for(int i=0;i<proj.length;i++){String x=cu.getString(i);Object e=v.get(proj[i]);if(!String.valueOf(e).equals(x))throw new OperationApplicationException("Found value "+x+" when expected "+e+" for column "+proj[i]);}}finally{cu.close();}}
+  if(expected!=null&&expected!=c)throw new OperationApplicationException("wrong number of rows: "+c);return new ContentProviderResult(c);}
+ public int describeContents(){return 0;}public void writeToParcel(Parcel p,int f){}public String toString(){return "mType: "+type+", mUri: "+uri;}
+ public static class Builder{final int type;final android.net.Uri uri;ContentValues values;String sel;String[] args;Integer expected;ContentValues vback;Map<Integer,Integer> sback;boolean yield;Builder(int t,android.net.Uri u){type=t;uri=u;}
+  public ContentProviderOperation build(){return new ContentProviderOperation(this);}
+  public Builder withValueBackReferences(ContentValues b){vback=b;return this;}public Builder withValueBackReference(String k,int i){if(vback==null)vback=new ContentValues();vback.put(k,i);return this;}
+  public Builder withSelectionBackReference(int a,int i){if(sback==null)sback=new HashMap<Integer,Integer>();sback.put(a,i);return this;}
+  public Builder withValues(ContentValues v){if(values==null)values=new ContentValues();values.putAll(v);return this;}
+  public Builder withValue(String k,Object v){if(values==null)values=new ContentValues();values.m.put(k,v instanceof Character?v.toString():v);return this;}
+  public Builder withSelection(String s,String[] a){sel=s;args=a==null?null:a.clone();return this;}public Builder withExpectedCount(int n){expected=n;return this;}public Builder withYieldAllowed(boolean b){yield=b;return this;}}}
+//@android/content/ContentUris
+public class ContentUris{public ContentUris(){}public static long parseId(android.net.Uri u){String l=u.getLastPathSegment();return l==null?-1:Long.parseLong(l);}
+ public static android.net.Uri.Builder appendId(android.net.Uri.Builder b,long id){return b.appendEncodedPath(String.valueOf(id));}
+ public static android.net.Uri withAppendedId(android.net.Uri u,long id){return appendId(u.buildUpon(),id).build();}
+ public static android.net.Uri removeId(android.net.Uri u){String l=u.getLastPathSegment();if(l==null)throw new IllegalArgumentException("No path segments to remove");Long.parseLong(l);List<String> s=u.getPathSegments();android.net.Uri.Builder b=u.buildUpon();b.path(null);for(int i=0;i<s.size()-1;i++)b.appendPath(s.get(i));return b.build();}}
+//@android/content/UriMatcher
+public class UriMatcher{public static final int NO_MATCH=-1;static final int EXACT=0,NUMBER=1,TEXT=2;int code,which;String text;final ArrayList<UriMatcher> kids=new ArrayList<UriMatcher>();
+ public UriMatcher(int c){code=c;which=-1;}UriMatcher(){code=NO_MATCH;which=-1;}
+ public void addURI(String authority,String path,int c){if(c<0)throw new IllegalArgumentException("code "+c+" is invalid: it must be positive");String[] tokens=null;if(path!=null){String np=path;if(path.length()>1&&path.charAt(0)=='/')np=path.substring(1);tokens=np.split("/");}int n=tokens!=null?tokens.length:0;UriMatcher node=this;
+  for(int i=-1;i<n;i++){String token=i<0?authority:tokens[i];UriMatcher child=null;for(UriMatcher k:node.kids)if(token.equals(k.text)){child=k;break;}if(child==null){child=new UriMatcher();child.which=token.equals("#")?NUMBER:token.equals("*")?TEXT:EXACT;child.text=token;node.kids.add(child);}node=child;}node.code=c;}
+ public int match(android.net.Uri uri){List<String> ps=uri.getPathSegments();int li=ps.size();UriMatcher node=this;if(li==0&&uri.getAuthority()==null)return code;
+  for(int i=-1;i<li;i++){String u=i<0?uri.getAuthority():ps.get(i);ArrayList<UriMatcher> list=node.kids;node=null;for(UriMatcher n:list){switch(n.which){case EXACT:if(n.text.equals(u))node=n;break;case NUMBER:{int ln=u==null?0:u.length();boolean ok=ln>0;for(int k=0;k<ln;k++){char c=u.charAt(k);if(c<'0'||c>'9'){ok=false;break;}}if(ok)node=n;break;}case TEXT:node=n;break;}if(node!=null)break;}if(node==null)return NO_MATCH;}return node.code;}}
+//@android/content/ContentProvider
+public abstract class ContentProvider implements ComponentCallbacks2{Context ctx;String auth,rp,wp;String[] auths;boolean exported;
+ public ContentProvider(){}public ContentProvider(Context c,String r,String w,android.content.pm.PathPermission[] p){ctx=c;rp=r;wp=w;}
+ public final Context getContext(){return ctx;}public final Context requireContext(){if(ctx==null)throw new IllegalStateException("Cannot find context from the provider.");return ctx;}
+ public void attachInfo(Context c,android.content.pm.ProviderInfo i){if(ctx==null){ctx=c;if(i!=null){rp=i.readPermission;wp=i.writePermission;auth=i.authority;auths=i.authority==null?null:i.authority.split(";");}onCreate();}}
+ public abstract boolean onCreate();
+ public abstract android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o);
+ public android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o,CancellationSignal c){return query(u,p,s,a,o);}
+ public android.database.Cursor query(android.net.Uri u,String[] p,Bundle q,CancellationSignal c){if(q==null)q=new Bundle();String sort=q.getString("android:query-arg-sql-sort-order");if(sort==null&&q.containsKey("android:query-arg-sort-columns")){String[] cols=q.getStringArray("android:query-arg-sort-columns");StringBuilder b=new StringBuilder();for(String x:cols){if(b.length()>0)b.append(", ");b.append(x);}if(q.getInt("android:query-arg-sort-direction",0)==1)b.append(" DESC");sort=b.toString();}
+  return query(u,p,q.getString("android:query-arg-sql-selection"),q.getStringArray("android:query-arg-sql-selection-args"),sort,c);}
+ public abstract String getType(android.net.Uri u);public String getTypeAnonymous(android.net.Uri u){return getType(u);}
+ public abstract android.net.Uri insert(android.net.Uri u,ContentValues v);public android.net.Uri insert(android.net.Uri u,ContentValues v,Bundle e){return insert(u,v);}
+ public abstract int delete(android.net.Uri u,String s,String[] a);public int delete(android.net.Uri u,Bundle e){return delete(u,e==null?null:e.getString("android:query-arg-sql-selection"),e==null?null:e.getStringArray("android:query-arg-sql-selection-args"));}
+ public abstract int update(android.net.Uri u,ContentValues v,String s,String[] a);public int update(android.net.Uri u,ContentValues v,Bundle e){return update(u,v,e==null?null:e.getString("android:query-arg-sql-selection"),e==null?null:e.getStringArray("android:query-arg-sql-selection-args"));}
+ public int bulkInsert(android.net.Uri u,ContentValues[] v){int n=0;for(ContentValues x:v)if(insert(u,x)!=null)n++;return n;}
+ public ContentProviderResult[] applyBatch(ArrayList<ContentProviderOperation> ops)throws OperationApplicationException{int n=ops.size();ContentProviderResult[] r=new ContentProviderResult[n];for(int i=0;i<n;i++)r[i]=ops.get(i).apply(this,r,i);return r;}
+ public ContentProviderResult[] applyBatch(String auth,ArrayList<ContentProviderOperation> ops)throws OperationApplicationException{return applyBatch(ops);}
+ public ParcelFileDescriptor openFile(android.net.Uri u,String m)throws java.io.FileNotFoundException{throw new java.io.FileNotFoundException("No files supported by provider at "+u);}
+ public ParcelFileDescriptor openFile(android.net.Uri u,String m,CancellationSignal c)throws java.io.FileNotFoundException{return openFile(u,m);}
+ public android.content.res.AssetFileDescriptor openAssetFile(android.net.Uri u,String m)throws java.io.FileNotFoundException{return null;}
+ public android.content.res.AssetFileDescriptor openAssetFile(android.net.Uri u,String m,CancellationSignal c)throws java.io.FileNotFoundException{return openAssetFile(u,m);}
+ public String[] getStreamTypes(android.net.Uri u,String f){return null;}
+ public Bundle call(String m,String a,Bundle e){return null;}public Bundle call(String auth,String m,String a,Bundle e){return call(m,a,e);}
+ public android.net.Uri canonicalize(android.net.Uri u){return null;}public android.net.Uri uncanonicalize(android.net.Uri u){return u;}public boolean refresh(android.net.Uri u,Bundle e,CancellationSignal c){return false;}
+ public final String getCallingPackage(){return N.pkg();}public final String getCallingAttributionTag(){return null;}public final String getCallingPackageUnchecked(){return N.pkg();}
+ public final String getReadPermission(){return rp;}public final String getWritePermission(){return wp;}protected final void setReadPermission(String p){rp=p;}protected final void setWritePermission(String p){wp=p;}
+ protected boolean isTemporary(){return false;}public void onConfigurationChanged(android.content.res.Configuration c){}public void onLowMemory(){}public void onTrimMemory(int l){}public void shutdown(){}
+ public final ContentProvider.CallingIdentity clearCallingIdentity(){return new CallingIdentity();}public final void restoreCallingIdentity(CallingIdentity i){}public static final class CallingIdentity{}}
+//@android/content/ContentProviderClient
+public class ContentProviderClient implements AutoCloseable{final ContentResolver r;final ContentProvider p;boolean released;ContentProviderClient(ContentResolver r,ContentProvider p,boolean s){this.r=r;this.p=p;}
+ public android.database.Cursor query(android.net.Uri u,String[] pr,String s,String[] a,String o){return p.query(u,pr,s,a,o);}public android.database.Cursor query(android.net.Uri u,String[] pr,String s,String[] a,String o,CancellationSignal c){return p.query(u,pr,s,a,o,c);}public android.database.Cursor query(android.net.Uri u,String[] pr,Bundle q,CancellationSignal c){return p.query(u,pr,q,c);}
+ public String getType(android.net.Uri u){return p.getType(u);}public android.net.Uri insert(android.net.Uri u,ContentValues v){return p.insert(u,v);}public android.net.Uri insert(android.net.Uri u,ContentValues v,Bundle e){return p.insert(u,v,e);}public int bulkInsert(android.net.Uri u,ContentValues[] v){return p.bulkInsert(u,v);}
+ public int delete(android.net.Uri u,String s,String[] a){return p.delete(u,s,a);}public int delete(android.net.Uri u,Bundle e){return p.delete(u,e);}public int update(android.net.Uri u,ContentValues v,String s,String[] a){return p.update(u,v,s,a);}public int update(android.net.Uri u,ContentValues v,Bundle e){return p.update(u,v,e);}
+ public ParcelFileDescriptor openFile(android.net.Uri u,String m)throws java.io.FileNotFoundException{return p.openFile(u,m);}public android.content.res.AssetFileDescriptor openAssetFile(android.net.Uri u,String m)throws java.io.FileNotFoundException{return p.openAssetFile(u,m);}
+ public ContentProviderResult[] applyBatch(ArrayList<ContentProviderOperation> o)throws OperationApplicationException{return p.applyBatch(o);}public Bundle call(String m,String a,Bundle e){return p.call(m,a,e);}
+ public ContentProvider getLocalContentProvider(){return p;}public boolean release(){if(released)throw new IllegalStateException("Already released");released=true;return true;}public void close(){released=true;}public static void closeQuietly(ContentProviderClient c){if(c!=null)c.close();}}
+//@android/content/ContentResolver
+public abstract class ContentResolver{public static final String SCHEME_CONTENT="content",SCHEME_FILE="file",SCHEME_ANDROID_RESOURCE="android.resource",CURSOR_ITEM_BASE_TYPE="vnd.android.cursor.item",CURSOR_DIR_BASE_TYPE="vnd.android.cursor.dir",ANY_CURSOR_ITEM_TYPE="vnd.android.cursor.item/*",
+  QUERY_ARG_SQL_SELECTION="android:query-arg-sql-selection",QUERY_ARG_SQL_SELECTION_ARGS="android:query-arg-sql-selection-args",QUERY_ARG_SQL_SORT_ORDER="android:query-arg-sql-sort-order",QUERY_ARG_SORT_COLUMNS="android:query-arg-sort-columns",QUERY_ARG_SORT_DIRECTION="android:query-arg-sort-direction",QUERY_ARG_LIMIT="android:query-arg-limit",QUERY_ARG_OFFSET="android:query-arg-offset",SYNC_EXTRAS_MANUAL="force",SYNC_EXTRAS_EXPEDITED="expedited";
+ public static final int NOTIFY_SYNC_TO_NETWORK=1,NOTIFY_SKIP_NOTIFY_FOR_DESCENDANTS=2,NOTIFY_INSERT=4,NOTIFY_UPDATE=8,NOTIFY_DELETE=16,QUERY_SORT_DIRECTION_ASCENDING=0,QUERY_SORT_DIRECTION_DESCENDING=1,SYNC_OBSERVER_TYPE_SETTINGS=1,SYNC_OBSERVER_TYPE_PENDING=2,SYNC_OBSERVER_TYPE_ACTIVE=4;
+ static ContentResolver r;static ContentResolver get(){if(r==null)r=new ContentResolver(null){};return r;}public ContentResolver(Context c){}
+ // ---- the app's own content providers, from its manifest
+ static final HashMap<String,ContentProvider> provs=new HashMap<String,ContentProvider>();static String[][] table;static final HashSet<String> tried=new HashSet<String>();
+ static synchronized String[][] table(){if(table==null){String t=N.provs();ArrayList<String[]> l=new ArrayList<String[]>();if(t!=null)for(String line:t.split("\n")){String[] p=line.split("\t",-1);if(p.length>=2&&p[0].length()>0)l.add(new String[]{p[0],p[1],p.length>2?p[2]:"",p.length>3?p[3]:""});}table=l.toArray(new String[0][]);}return table;}
+ // what the manifest says about one provider
+ public static android.content.pm.ProviderInfo info(String cls,String auth){for(String[] e:table()){if(cls!=null&&!e[0].equals(cls))continue;if(auth!=null){boolean hit=false;for(String a:e[1].split(";"))if(a.trim().equals(auth))hit=true;if(!hit)continue;}android.content.pm.ProviderInfo i=new android.content.pm.ProviderInfo();i.name=e[0];i.authority=e[1];i.packageName=N.pkg();i.exported=e[2].contains("e");i.grantUriPermissions=e[2].contains("g");i.applicationInfo=PackageManager.ai();i.metaData=new Bundle();
+   for(String kv:e[3].split("\u0001")){int q=kv.indexOf('=');if(q<=0)continue;String k=kv.substring(0,q),v=kv.substring(q+1);if(k.equals("androidx.profileinstaller.ProfileInstallerInitializer"))continue;if(v.startsWith("#")){try{i.metaData.putInt(k,(int)Long.parseLong(v.substring(1)));}catch(NumberFormatException x){i.metaData.putString(k,v);}}else i.metaData.putString(k,v);}return i;}return null;}
+ public static synchronized ContentProvider provider(String auth){if(auth==null)return null;ContentProvider p=provs.get(auth);if(p!=null)return p;for(String[] e:table())for(String a:e[1].split(";"))if(a.trim().equals(auth))return install(e[0],e[1]);return null;}
+ static synchronized ContentProvider install(String cls,String auths){if(!tried.add(cls)){for(String a:auths.split(";")){ContentProvider p=provs.get(a.trim());if(p!=null)return p;}return null;}try{ContentProvider p=(ContentProvider)N.make(N.cls(cls),null,null,null);android.content.pm.ProviderInfo i=info(cls,null);if(i==null){i=new android.content.pm.ProviderInfo();i.name=cls;i.authority=auths;i.packageName=N.pkg();}for(String a:auths.split(";"))provs.put(a.trim(),p);p.attachInfo(App.app!=null?App.app:App.ctx(),i);return p;}catch(Throwable t){for(String a:auths.split(";"))provs.remove(a.trim());Log.e("TriOS","could not start content provider "+cls+": "+t);return null;}}
+ // started with the app, before Application.onCreate, as on Android (Google's own services are left out: TriOS has none of them)
+ public static void installAll(){for(String[] e:table()){String c=e[0];if(c.contains("firebase")||c.startsWith("com.google.android.gms")||c.contains("datatransport")||c.contains("crashlytics"))continue;install(c,e[1]);}}
+ ContentProvider need(android.net.Uri u){ContentProvider p=provider(u.getAuthority());if(p==null)throw new IllegalArgumentException("Unknown URL "+u);return p;}
+ public final android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o){return query(u,p,s,a,o,null);}
+ public final android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o,CancellationSignal c){ContentProvider pr=provider(u.getAuthority());if(pr==null)return null;return pr.query(u,p,s,a,o,c);}
+ public final android.database.Cursor query(android.net.Uri u,String[] p,Bundle q,CancellationSignal c){ContentProvider pr=provider(u.getAuthority());if(pr==null)return null;return pr.query(u,p,q,c);}
+ public final String getType(android.net.Uri u){if(!"content".equals(u.getScheme()))return null;ContentProvider p=provider(u.getAuthority());return p==null?null:p.getType(u);}
+ public String[] getStreamTypes(android.net.Uri u,String f){ContentProvider p=provider(u.getAuthority());return p==null?null:p.getStreamTypes(u,f);}
+ public final android.net.Uri insert(android.net.Uri u,ContentValues v){return need(u).insert(u,v);}public final android.net.Uri insert(android.net.Uri u,ContentValues v,Bundle e){return need(u).insert(u,v,e);}
+ public final int bulkInsert(android.net.Uri u,ContentValues[] v){return need(u).bulkInsert(u,v);}
+ public final int delete(android.net.Uri u,String w,String[] a){return need(u).delete(u,w,a);}public final int delete(android.net.Uri u,Bundle e){return need(u).delete(u,e);}
+ public final int update(android.net.Uri u,ContentValues v,String w,String[] a){return need(u).update(u,v,w,a);}public final int update(android.net.Uri u,ContentValues v,Bundle e){return need(u).update(u,v,e);}
+ public ContentProviderResult[] applyBatch(String auth,ArrayList<ContentProviderOperation> ops)throws RemoteException,OperationApplicationException{ContentProvider p=provider(auth);if(p==null)throw new IllegalArgumentException("Unknown authority "+auth);return p.applyBatch(ops);}
+ public final Bundle call(android.net.Uri u,String m,String a,Bundle e){return need(u).call(m,a,e);}public final Bundle call(String auth,String m,String a,Bundle e){ContentProvider p=provider(auth);if(p==null)throw new IllegalArgumentException("Unknown authority "+auth);return p.call(m,a,e);}
+ public final android.net.Uri canonicalize(android.net.Uri u){ContentProvider p=provider(u.getAuthority());return p==null?null:p.canonicalize(u);}public final android.net.Uri uncanonicalize(android.net.Uri u){ContentProvider p=provider(u.getAuthority());return p==null?u:p.uncanonicalize(u);}
+ public final ContentProviderClient acquireContentProviderClient(android.net.Uri u){ContentProvider p=provider(u.getAuthority());return p==null?null:new ContentProviderClient(this,p,true);}public final ContentProviderClient acquireContentProviderClient(String n){ContentProvider p=provider(n);return p==null?null:new ContentProviderClient(this,p,true);}
+ public final ContentProviderClient acquireUnstableContentProviderClient(android.net.Uri u){return acquireContentProviderClient(u);}public final ContentProviderClient acquireUnstableContentProviderClient(String n){return acquireContentProviderClient(n);}
+ // ---- files
+ String path(android.net.Uri u)throws java.io.FileNotFoundException{if("file".equals(u.getScheme())||u.getScheme()==null)return u.getPath();throw new java.io.FileNotFoundException("TriOS cannot open "+u);}
+ java.io.File provFile(android.net.Uri u,String m)throws java.io.FileNotFoundException{ContentProvider p=provider(u.getAuthority());if(p==null)throw new java.io.FileNotFoundException("No content provider: "+u);ParcelFileDescriptor f=p.openFile(u,m);if(f==null||f.f==null)throw new java.io.FileNotFoundException(u.toString());return f.f;}
+ public final java.io.InputStream openInputStream(android.net.Uri u)throws java.io.FileNotFoundException{String s=u.getScheme();if("android.resource".equals(s)){List<String> sg=u.getPathSegments();int id=sg.size()==1?Integer.parseInt(sg.get(0)):App.ctx().getResources().getIdentifier(sg.get(1),sg.get(0),null);return App.ctx().getResources().openRawResource(id);}if("content".equals(s))return new java.io.FileInputStream(provFile(u,"r"));return new java.io.FileInputStream(path(u));}
+ public final java.io.OutputStream openOutputStream(android.net.Uri u)throws java.io.FileNotFoundException{return openOutputStream(u,"w");}
+ public final java.io.OutputStream openOutputStream(android.net.Uri u,String m)throws java.io.FileNotFoundException{java.io.File f="content".equals(u.getScheme())?provFile(u,m):new java.io.File(path(u));return new java.io.FileOutputStream(f,m.contains("a"));}
+ public final ParcelFileDescriptor openFileDescriptor(android.net.Uri u,String m)throws java.io.FileNotFoundException{if("content".equals(u.getScheme())){ContentProvider p=provider(u.getAuthority());if(p==null)throw new java.io.FileNotFoundException("No content provider: "+u);return p.openFile(u,m);}return ParcelFileDescriptor.open(new java.io.File(path(u)),0);}
+ public final ParcelFileDescriptor openFileDescriptor(android.net.Uri u,String m,CancellationSignal c)throws java.io.FileNotFoundException{return openFileDescriptor(u,m);}
+ public final android.content.res.AssetFileDescriptor openAssetFileDescriptor(android.net.Uri u,String m)throws java.io.FileNotFoundException{if("content".equals(u.getScheme())){ContentProvider p=provider(u.getAuthority());if(p!=null)return p.openAssetFile(u,m);}return null;}
+ public final android.content.res.AssetFileDescriptor openTypedAssetFileDescriptor(android.net.Uri u,String t,Bundle o)throws java.io.FileNotFoundException{return openAssetFileDescriptor(u,"r");}
+ // ---- change notifications
+ static final ArrayList<Object[]> obs=new ArrayList<Object[]>();
+ public final void registerContentObserver(android.net.Uri u,boolean d,android.database.ContentObserver o){if(u==null||o==null)throw new NullPointerException();synchronized(obs){obs.add(new Object[]{u,d,o});}}
+ public final void unregisterContentObserver(android.database.ContentObserver o){synchronized(obs){for(Iterator<Object[]> i=obs.iterator();i.hasNext();)if(i.next()[2]==o)i.remove();}}
+ public void notifyChange(android.net.Uri u,android.database.ContentObserver o){notify0(u,o);}public void notifyChange(android.net.Uri u,android.database.ContentObserver o,boolean s){notify0(u,o);}public void notifyChange(android.net.Uri u,android.database.ContentObserver o,int f){notify0(u,o);}
+ public void notifyChange(Collection<android.net.Uri> us,android.database.ContentObserver o,int f){for(android.net.Uri u:us)notify0(u,o);}
+ static boolean eq(String a,String b){return a==null?b==null:a.equals(b);}
+ void notify0(android.net.Uri u,android.database.ContentObserver from){ArrayList<Object[]> l;synchronized(obs){l=new ArrayList<Object[]>(obs);}List<String> ts=u.getPathSegments();
+  for(Object[] e:l){android.net.Uri ou=(android.net.Uri)e[0];boolean d=(Boolean)e[1];android.database.ContentObserver o=(android.database.ContentObserver)e[2];if(!eq(ou.getScheme(),u.getScheme())||!eq(ou.getAuthority(),u.getAuthority()))continue;List<String> os=ou.getPathSegments();boolean hit;
+   if(os.size()<=ts.size()&&ts.subList(0,os.size()).equals(os))hit=os.size()==ts.size()||d;else hit=os.size()>ts.size()&&os.subList(0,ts.size()).equals(ts);if(!hit)continue;boolean self=o==from;if(self&&!o.deliverSelfNotifications())continue;o.dispatchChange(self,u);}}
+ // ---- permissions and sync, which TriOS does not have
+ public void takePersistableUriPermission(android.net.Uri u,int f){}public void releasePersistableUriPermission(android.net.Uri u,int f){}public List<android.content.UriPermission> getPersistedUriPermissions(){return new ArrayList<android.content.UriPermission>();}public List<android.content.UriPermission> getOutgoingPersistedUriPermissions(){return new ArrayList<android.content.UriPermission>();}
+ public void startSync(android.net.Uri u,Bundle e){}public void cancelSync(android.net.Uri u){}public static void requestSync(android.accounts.Account a,String auth,Bundle e){}public static void cancelSync(android.accounts.Account a,String auth){}public static boolean getSyncAutomatically(android.accounts.Account a,String auth){return false;}public static void setSyncAutomatically(android.accounts.Account a,String auth,boolean b){}
+ public static void addPeriodicSync(android.accounts.Account a,String auth,Bundle e,long p){}public static void removePeriodicSync(android.accounts.Account a,String auth,Bundle e){}public static int getIsSyncable(android.accounts.Account a,String auth){return 0;}public static void setIsSyncable(android.accounts.Account a,String auth,int s){}
+ public static boolean getMasterSyncAutomatically(){return false;}public static void setMasterSyncAutomatically(boolean b){}public static boolean isSyncActive(android.accounts.Account a,String auth){return false;}public static boolean isSyncPending(android.accounts.Account a,String auth){return false;}
+ public static Object addStatusChangeListener(int m,android.content.SyncStatusObserver o){return new Object();}public static void removeStatusChangeListener(Object h){}
+ public static ContentResolver wrap(ContentProvider p){return get();}}
+//@android/content/Loader
+public class Loader<D>{int id;OnLoadCompleteListener<D> listener;OnLoadCanceledListener<D> cancelListener;Context ctx;boolean started,abandoned,reset=true,contentChanged,processingChange;
+ public interface OnLoadCompleteListener<D>{void onLoadComplete(Loader<D> l,D d);}public interface OnLoadCanceledListener<D>{void onLoadCanceled(Loader<D> l);}
+ public final class ForceLoadContentObserver extends android.database.ContentObserver{public ForceLoadContentObserver(){super(App.handler());}public boolean deliverSelfNotifications(){return true;}public void onChange(boolean s){onContentChanged();}}
+ public Loader(Context c){ctx=c.getApplicationContext();}
+ public void deliverResult(D d){if(listener!=null)listener.onLoadComplete(this,d);}public void deliverCancellation(){if(cancelListener!=null)cancelListener.onLoadCanceled(this);}
+ public Context getContext(){return ctx;}public int getId(){return id;}
+ public void registerListener(int i,OnLoadCompleteListener<D> l){if(listener!=null)throw new IllegalStateException("There is already a listener registered");listener=l;id=i;}public void unregisterListener(OnLoadCompleteListener<D> l){listener=null;}
+ public void registerOnLoadCanceledListener(OnLoadCanceledListener<D> l){cancelListener=l;}public void unregisterOnLoadCanceledListener(OnLoadCanceledListener<D> l){cancelListener=null;}
+ public boolean isStarted(){return started;}public boolean isAbandoned(){return abandoned;}public boolean isReset(){return reset;}
+ public final void startLoading(){started=true;reset=false;abandoned=false;onStartLoading();}protected void onStartLoading(){}
+ public boolean cancelLoad(){return onCancelLoad();}protected boolean onCancelLoad(){return false;}public void forceLoad(){onForceLoad();}protected void onForceLoad(){}
+ public void stopLoading(){started=false;onStopLoading();}protected void onStopLoading(){}public void abandon(){abandoned=true;onAbandon();}protected void onAbandon(){}
+ public void reset(){onReset();reset=true;started=false;abandoned=false;contentChanged=false;processingChange=false;}protected void onReset(){}
+ public boolean takeContentChanged(){boolean r=contentChanged;contentChanged=false;processingChange|=r;return r;}public void commitContentChanged(){processingChange=false;}public void rollbackContentChanged(){if(processingChange)onContentChanged();}
+ public void onContentChanged(){if(started)forceLoad();else contentChanged=true;}
+ public String dataToString(D d){return String.valueOf(d);}public String toString(){return getClass().getSimpleName()+"{id="+id+"}";}public void dump(String p,java.io.FileDescriptor f,java.io.PrintWriter w,String[] a){}}
+//@android/content/AsyncTaskLoader
+public abstract class AsyncTaskLoader<D> extends Loader<D>{Object cur;long throttle;
+ public AsyncTaskLoader(Context c){super(c);}public AsyncTaskLoader(Context c,Executor e){super(c);}public void setUpdateThrottle(long ms){throttle=ms;}
+ protected void onForceLoad(){super.onForceLoad();cancelLoad();final Object token=new Object();cur=token;final Handler h=App.handler();
+  new Thread(){public void run(){D d=null;Throwable err=null;try{d=onLoadInBackground();}catch(Throwable e){err=e;}final D dd=d;final Throwable ee=err;h.post(new Runnable(){public void run(){if(cur!=token){onCanceled(dd);deliverCancellation();return;}cur=null;if(ee!=null){if(ee instanceof OperationCanceledException){onCanceled(dd);deliverCancellation();return;}if(ee instanceof RuntimeException)throw (RuntimeException)ee;if(ee instanceof Error)throw (Error)ee;throw new RuntimeException(ee);}if(isAbandoned())onCanceled(dd);else{commitContentChanged();deliverResult(dd);}}});}}.start();}
+ protected boolean onCancelLoad(){if(cur!=null){cur=null;cancelLoadInBackground();return true;}return false;}
+ public abstract D loadInBackground();protected D onLoadInBackground(){return loadInBackground();}public void cancelLoadInBackground(){}public boolean isLoadInBackgroundCanceled(){return cur==null;}public void onCanceled(D d){}public void waitForLoader(){}}
+//@android/content/CursorLoader
+public class CursorLoader extends AsyncTaskLoader<android.database.Cursor>{final ForceLoadContentObserver obs;android.net.Uri uri;String[] proj;String sel;String[] args;String sort;android.database.Cursor cursor;
+ public CursorLoader(Context c){super(c);obs=new ForceLoadContentObserver();}
+ public CursorLoader(Context c,android.net.Uri u,String[] p,String s,String[] a,String o){super(c);obs=new ForceLoadContentObserver();uri=u;proj=p;sel=s;args=a;sort=o;}
+ public android.database.Cursor loadInBackground(){android.database.Cursor c=getContext().getContentResolver().query(uri,proj,sel,args,sort);if(c!=null){try{c.getCount();c.registerContentObserver(obs);}catch(RuntimeException e){c.close();throw e;}}return c;}
+ public void deliverResult(android.database.Cursor c){if(isReset()){if(c!=null)c.close();return;}android.database.Cursor old=cursor;cursor=c;if(isStarted())super.deliverResult(c);if(old!=null&&old!=c&&!old.isClosed())old.close();}
+ protected void onStartLoading(){if(cursor!=null)deliverResult(cursor);if(takeContentChanged()||cursor==null)forceLoad();}
+ protected void onStopLoading(){cancelLoad();}public void onCanceled(android.database.Cursor c){if(c!=null&&!c.isClosed())c.close();}
+ protected void onReset(){super.onReset();onStopLoading();if(cursor!=null&&!cursor.isClosed())cursor.close();cursor=null;}
+ public android.net.Uri getUri(){return uri;}public void setUri(android.net.Uri u){uri=u;}public String[] getProjection(){return proj;}public void setProjection(String[] p){proj=p;}public String getSelection(){return sel;}public void setSelection(String s){sel=s;}public String[] getSelectionArgs(){return args;}public void setSelectionArgs(String[] a){args=a;}public String getSortOrder(){return sort;}public void setSortOrder(String o){sort=o;}}
+//@android/content/AsyncQueryHandler
+public abstract class AsyncQueryHandler extends Handler{final ContentResolver cr;final HashSet<Integer> cancelled=new HashSet<Integer>();
+ public AsyncQueryHandler(ContentResolver c){super();cr=c;}
+ void bg(final int token,final Object cookie,final int kind,final android.net.Uri u,final String[] p,final String s,final String[] a,final String o,final ContentValues v){synchronized(cancelled){cancelled.remove(token);}
+  new Thread(){public void run(){Object r=null;try{switch(kind){case 1:{android.database.Cursor c=cr.query(u,p,s,a,o);if(c!=null)c.getCount();r=c;break;}case 2:r=cr.insert(u,v);break;case 3:r=cr.update(u,v,s,a);break;default:r=cr.delete(u,s,a);}}catch(Exception e){Log.w("AsyncQuery",e.toString());}final Object rr=r;post(new Runnable(){public void run(){synchronized(cancelled){if(cancelled.remove(token)){if(rr instanceof android.database.Cursor)((android.database.Cursor)rr).close();return;}}switch(kind){case 1:onQueryComplete(token,cookie,(android.database.Cursor)rr);break;case 2:onInsertComplete(token,cookie,(android.net.Uri)rr);break;case 3:onUpdateComplete(token,cookie,rr==null?0:(Integer)rr);break;default:onDeleteComplete(token,cookie,rr==null?0:(Integer)rr);}}});}}.start();}
+ public void startQuery(int t,Object c,android.net.Uri u,String[] p,String s,String[] a,String o){bg(t,c,1,u,p,s,a,o,null);}public final void cancelOperation(int t){synchronized(cancelled){cancelled.add(t);}}
+ public final void startInsert(int t,Object c,android.net.Uri u,ContentValues v){bg(t,c,2,u,null,null,null,null,v);}public final void startUpdate(int t,Object c,android.net.Uri u,ContentValues v,String s,String[] a){bg(t,c,3,u,null,s,a,null,v);}public final void startDelete(int t,Object c,android.net.Uri u,String s,String[] a){bg(t,c,4,u,null,s,a,null,null);}
+ protected void onQueryComplete(int t,Object c,android.database.Cursor r){}protected void onInsertComplete(int t,Object c,android.net.Uri u){}protected void onUpdateComplete(int t,Object c,int r){}protected void onDeleteComplete(int t,Object c,int r){}}
+//@android/app/LoaderManager
+public abstract class LoaderManager{public interface LoaderCallbacks<D>{Loader<D> onCreateLoader(int id,Bundle a);void onLoadFinished(Loader<D> l,D d);void onLoaderReset(Loader<D> l);}
+ public abstract <D> Loader<D> initLoader(int id,Bundle a,LoaderCallbacks<D> cb);public abstract <D> Loader<D> restartLoader(int id,Bundle a,LoaderCallbacks<D> cb);public abstract void destroyLoader(int id);public abstract <D> Loader<D> getLoader(int id);
+ public void dump(String p,java.io.FileDescriptor f,java.io.PrintWriter w,String[] a){}public static void enableDebugLogging(boolean b){}
+ static final class Impl extends LoaderManager{final HashMap<Integer,Info> m=new HashMap<Integer,Info>();
+  final class Info implements Loader.OnLoadCompleteListener<Object>{int id;LoaderCallbacks<Object> cb;Loader<Object> l;boolean have;Object data;public void onLoadComplete(Loader<Object> ld,Object d){if(m.get(id)!=this)return;if(have&&data!=d&&d!=null){}data=d;have=true;cb.onLoadFinished(ld,d);}}
+  Info create(int id,Bundle a,LoaderCallbacks<Object> cb){Info i=new Info();i.id=id;i.cb=cb;i.l=cb.onCreateLoader(id,a);m.put(id,i);if(i.l!=null){i.l.registerListener(id,i);i.l.startLoading();}return i;}
+  public <D> Loader<D> initLoader(int id,Bundle a,LoaderCallbacks<D> cb){Info i=m.get(id);if(i==null)i=create(id,a,(LoaderCallbacks)cb);else{i.cb=(LoaderCallbacks)cb;if(i.have)cb.onLoadFinished((Loader<D>)(Loader)i.l,(D)i.data);}return (Loader<D>)(Loader)i.l;}
+  public <D> Loader<D> restartLoader(int id,Bundle a,LoaderCallbacks<D> cb){Info o=m.remove(id);if(o!=null&&o.l!=null){o.l.unregisterListener(o);o.l.reset();}return (Loader<D>)(Loader)create(id,a,(LoaderCallbacks)cb).l;}
+  public void destroyLoader(int id){Info i=m.remove(id);if(i!=null&&i.l!=null){if(i.have)i.cb.onLoaderReset(i.l);i.l.unregisterListener(i);i.l.reset();}}
+  public <D> Loader<D> getLoader(int id){Info i=m.get(id);return i==null?null:(Loader<D>)(Loader)i.l;}
+  void stopAll(){for(Info i:new ArrayList<Info>(m.values()))if(i.l!=null)i.l.stopLoading();}void startAll(){for(Info i:new ArrayList<Info>(m.values()))if(i.l!=null&&!i.l.isStarted())i.l.startLoading();}
+  void destroyAll(){for(Integer id:new ArrayList<Integer>(m.keySet()))destroyLoader(id);}}}
+//@android/widget/FilterQueryProvider
+public interface FilterQueryProvider{android.database.Cursor runQuery(CharSequence c);}
+//@android/widget/SectionIndexer
+public interface SectionIndexer{Object[] getSections();int getPositionForSection(int s);int getSectionForPosition(int p);}
+//@android/widget/AlphabetIndexer
+public class AlphabetIndexer extends android.database.DataSetObserver implements SectionIndexer{protected android.database.Cursor mDataCursor;protected int mColumnIndex;protected CharSequence mAlphabet;final String[] secs;
+ public AlphabetIndexer(android.database.Cursor c,int col,CharSequence a){mDataCursor=c;mColumnIndex=col;mAlphabet=a;secs=new String[a.length()];for(int i=0;i<a.length();i++)secs[i]=String.valueOf(a.charAt(i));if(c!=null)c.registerDataSetObserver(this);}
+ public Object[] getSections(){return secs;}public void setCursor(android.database.Cursor c){if(mDataCursor!=null)mDataCursor.unregisterDataSetObserver(this);mDataCursor=c;if(c!=null)c.registerDataSetObserver(this);}
+ protected int compare(String w,String l){String a=w.length()==0?" ":w.substring(0,1);return a.compareToIgnoreCase(l);}
+ public int getPositionForSection(int s){if(mDataCursor==null||mAlphabet==null||s<=0)return 0;if(s>=mAlphabet.length())s=mAlphabet.length()-1;int p=mDataCursor.getPosition(),n=mDataCursor.getCount();String l=secs[s];int r=n;for(int i=0;i<n;i++){mDataCursor.moveToPosition(i);String v=mDataCursor.getString(mColumnIndex);if(v==null)v="";if(compare(v,l)>=0){r=i;break;}}mDataCursor.moveToPosition(p);return r;}
+ public int getSectionForPosition(int pos){int p=mDataCursor.getPosition();mDataCursor.moveToPosition(pos);String v=mDataCursor.getString(mColumnIndex);mDataCursor.moveToPosition(p);if(v==null)v="";for(int i=0;i<secs.length;i++)if(compare(v,secs[i])==0)return i;return 0;}
+ public void onChanged(){}public void onInvalidated(){}}
+//@android/widget/CursorAdapter
+public abstract class CursorAdapter extends BaseAdapter implements Filterable{public static final int FLAG_AUTO_REQUERY=1,FLAG_REGISTER_CONTENT_OBSERVER=2;protected boolean mDataValid,mAutoRequery;protected android.database.Cursor mCursor;protected Context mContext;protected int mRowIDColumn;protected FilterQueryProvider mFilterQueryProvider;CursorFilter filter;
+ protected ChangeObserver mChangeObserver;protected android.database.DataSetObserver mDataSetObserver;
+ public CursorAdapter(Context c,android.database.Cursor cu){init(c,cu,FLAG_AUTO_REQUERY);}public CursorAdapter(Context c,android.database.Cursor cu,boolean a){init(c,cu,a?FLAG_AUTO_REQUERY:FLAG_REGISTER_CONTENT_OBSERVER);}public CursorAdapter(Context c,android.database.Cursor cu,int f){init(c,cu,f);}
+ protected void init(Context c,android.database.Cursor cu,boolean a){init(c,cu,a?FLAG_AUTO_REQUERY:FLAG_REGISTER_CONTENT_OBSERVER);}
+ void init(Context c,android.database.Cursor cu,int f){if((f&FLAG_AUTO_REQUERY)==FLAG_AUTO_REQUERY){f|=FLAG_REGISTER_CONTENT_OBSERVER;mAutoRequery=true;}else mAutoRequery=false;boolean ok=cu!=null;mCursor=cu;mDataValid=ok;mContext=c;mRowIDColumn=ok?cu.getColumnIndexOrThrow("_id"):-1;
+  if((f&FLAG_REGISTER_CONTENT_OBSERVER)==FLAG_REGISTER_CONTENT_OBSERVER){mChangeObserver=new ChangeObserver();mDataSetObserver=new MyDataSetObserver();}else{mChangeObserver=null;mDataSetObserver=null;}if(ok){if(mChangeObserver!=null)cu.registerContentObserver(mChangeObserver);if(mDataSetObserver!=null)cu.registerDataSetObserver(mDataSetObserver);}}
+ public android.database.Cursor getCursor(){return mCursor;}
+ public int getCount(){return mDataValid&&mCursor!=null?mCursor.getCount():0;}
+ public Object getItem(int p){if(mDataValid&&mCursor!=null){mCursor.moveToPosition(p);return mCursor;}return null;}
+ public long getItemId(int p){if(mDataValid&&mCursor!=null){if(mCursor.moveToPosition(p))return mCursor.getLong(mRowIDColumn);return 0;}return 0;}
+ public boolean hasStableIds(){return true;}
+ public View getView(int p,View cv,ViewGroup parent){if(!mDataValid)throw new IllegalStateException("this should only be called when the cursor is valid");if(!mCursor.moveToPosition(p))throw new IllegalStateException("couldn't move cursor to position "+p);View v=cv==null?newView(mContext,mCursor,parent):cv;bindView(v,mContext,mCursor);return v;}
+ public View getDropDownView(int p,View cv,ViewGroup parent){if(mDataValid){mCursor.moveToPosition(p);View v=cv==null?newDropDownView(mContext,mCursor,parent):cv;bindView(v,mContext,mCursor);return v;}return null;}
+ public abstract View newView(Context c,android.database.Cursor cu,ViewGroup parent);public View newDropDownView(Context c,android.database.Cursor cu,ViewGroup parent){return newView(c,cu,parent);}public abstract void bindView(View v,Context c,android.database.Cursor cu);
+ public void changeCursor(android.database.Cursor c){android.database.Cursor old=swapCursor(c);if(old!=null)old.close();}
+ public android.database.Cursor swapCursor(android.database.Cursor n){if(n==mCursor)return null;android.database.Cursor old=mCursor;if(old!=null){if(mChangeObserver!=null)old.unregisterContentObserver(mChangeObserver);if(mDataSetObserver!=null)old.unregisterDataSetObserver(mDataSetObserver);}mCursor=n;
+  if(n!=null){if(mChangeObserver!=null)n.registerContentObserver(mChangeObserver);if(mDataSetObserver!=null)n.registerDataSetObserver(mDataSetObserver);mRowIDColumn=n.getColumnIndexOrThrow("_id");mDataValid=true;notifyDataSetChanged();}else{mRowIDColumn=-1;mDataValid=false;notifyDataSetInvalidated();}return old;}
+ public CharSequence convertToString(android.database.Cursor c){return c==null?"":c.toString();}
+ public android.database.Cursor runQueryOnBackgroundThread(CharSequence c){if(mFilterQueryProvider!=null)return mFilterQueryProvider.runQuery(c);return mCursor;}
+ public Filter getFilter(){if(filter==null)filter=new CursorFilter();return filter;}public FilterQueryProvider getFilterQueryProvider(){return mFilterQueryProvider;}public void setFilterQueryProvider(FilterQueryProvider f){mFilterQueryProvider=f;}
+ protected void onContentChanged(){if(mAutoRequery&&mCursor!=null&&!mCursor.isClosed())mDataValid=mCursor.requery();}
+ class ChangeObserver extends android.database.ContentObserver{ChangeObserver(){super(App.handler());}public boolean deliverSelfNotifications(){return true;}public void onChange(boolean s){onContentChanged();}}
+ class MyDataSetObserver extends android.database.DataSetObserver{public void onChanged(){mDataValid=true;notifyDataSetChanged();}public void onInvalidated(){mDataValid=false;notifyDataSetInvalidated();}}
+ class CursorFilter extends Filter{public CharSequence convertResultToString(Object r){return convertToString((android.database.Cursor)r);}
+  protected FilterResults performFiltering(CharSequence c){android.database.Cursor cu=runQueryOnBackgroundThread(c);FilterResults r=new FilterResults();if(cu!=null){r.count=cu.getCount();r.values=cu;}else{r.count=0;r.values=null;}return r;}
+  protected void publishResults(CharSequence c,FilterResults r){android.database.Cursor old=mCursor;if(r.values!=null&&r.values!=old)changeCursor((android.database.Cursor)r.values);}}}
+//@android/widget/ResourceCursorAdapter
+public abstract class ResourceCursorAdapter extends CursorAdapter{int layout,ddLayout;LayoutInflater inf,ddInf;
+ public ResourceCursorAdapter(Context c,int l,android.database.Cursor cu){super(c,cu);layout=ddLayout=l;inf=ddInf=LayoutInflater.from(c);}
+ public ResourceCursorAdapter(Context c,int l,android.database.Cursor cu,boolean a){super(c,cu,a);layout=ddLayout=l;inf=ddInf=LayoutInflater.from(c);}
+ public ResourceCursorAdapter(Context c,int l,android.database.Cursor cu,int f){super(c,cu,f);layout=ddLayout=l;inf=ddInf=LayoutInflater.from(c);}
+ public void setDropDownViewTheme(Resources.Theme t){}
+ public View newView(Context c,android.database.Cursor cu,ViewGroup p){return inf.inflate(layout,p,false);}public View newDropDownView(Context c,android.database.Cursor cu,ViewGroup p){return ddInf.inflate(ddLayout,p,false);}
+ public void setViewResource(int l){layout=l;}public void setDropDownViewResource(int l){ddLayout=l;}}
+//@android/widget/SimpleCursorAdapter
+public class SimpleCursorAdapter extends ResourceCursorAdapter{protected int[] mFrom;protected int[] mTo;String[] orig;int strCol=-1;CursorToStringConverter conv;ViewBinder binder;
+ public interface ViewBinder{boolean setViewValue(View v,android.database.Cursor c,int i);}public interface CursorToStringConverter{CharSequence convertToString(android.database.Cursor c);}
+ public SimpleCursorAdapter(Context c,int l,android.database.Cursor cu,String[] from,int[] to){super(c,l,cu);mTo=to;orig=from;find(cu,from);}
+ public SimpleCursorAdapter(Context c,int l,android.database.Cursor cu,String[] from,int[] to,int f){super(c,l,cu,f);mTo=to;orig=from;find(cu,from);}
+ void find(android.database.Cursor c,String[] from){if(c!=null){int n=from.length;if(mFrom==null||mFrom.length!=n)mFrom=new int[n];for(int i=0;i<n;i++)mFrom[i]=c.getColumnIndexOrThrow(from[i]);}else mFrom=null;}
+ public void bindView(View view,Context c,android.database.Cursor cu){ViewBinder b=binder;int n=mTo.length;for(int i=0;i<n;i++){View v=view.findViewById(mTo[i]);if(v!=null){boolean bound=false;if(b!=null)bound=b.setViewValue(v,cu,mFrom[i]);if(!bound){String t=cu.getString(mFrom[i]);if(t==null)t="";if(v instanceof TextView)setViewText((TextView)v,t);else if(v instanceof ImageView)setViewImage((ImageView)v,t);else throw new IllegalStateException(v.getClass().getName()+" is not a  view that can be bounds by this SimpleCursorAdapter");}}}}
+ public ViewBinder getViewBinder(){return binder;}public void setViewBinder(ViewBinder b){binder=b;}
+ public void setViewImage(ImageView v,String value){try{v.setImageResource(Integer.parseInt(value));}catch(NumberFormatException e){v.setImageURI(android.net.Uri.parse(value));}}
+ public void setViewText(TextView v,String t){v.setText(t);}
+ public int getStringConversionColumn(){return strCol;}public void setStringConversionColumn(int c){strCol=c;}public CursorToStringConverter getCursorToStringConverter(){return conv;}public void setCursorToStringConverter(CursorToStringConverter c){conv=c;}
+ public CharSequence convertToString(android.database.Cursor c){if(conv!=null)return conv.convertToString(c);if(strCol>-1)return c.getString(strCol);return super.convertToString(c);}
+ public android.database.Cursor swapCursor(android.database.Cursor c){find(c,orig);return super.swapCursor(c);}
+ public void changeCursorAndColumns(android.database.Cursor c,String[] from,int[] to){orig=from;mTo=to;find(c,orig);super.changeCursor(c);}}

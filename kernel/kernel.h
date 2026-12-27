@@ -40,7 +40,7 @@ int utf8_dec(const char **s); int utf8_enc(u32 c,char *o);
 char *w2u(const u16*); int u2w(const char*,u16*,int cap);
 double ksqrt(double),ksin(double),kcos(double),ktan(double),katan2(double,double),kpow(double,double),
        kexp(double),klogn(double),kfloor(double),kceil(double),kfmod(double,double);
-int inflate_raw(const u8 *in,size_t n,u8 *out,size_t cap,size_t *outn);
+int inflate_raw(const u8 *in,size_t n,u8 *out,size_t cap,size_t *outn); int inflate_raw2(const u8*in,size_t n,u8*out,size_t cap,size_t*outn,size_t*used);
 int inflate_zlib(const u8 *in,size_t n,u8 *out,size_t cap,size_t *outn);
 
 // ---- cpu.c
