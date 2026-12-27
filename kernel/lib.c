@@ -32,7 +32,7 @@ void *kmalloc(size_t n){
             if(b->size>=n+sizeof(Blk)+64){
                 Blk*c=(Blk*)((u8*)b+sizeof(Blk)+n); c->size=b->size-n-sizeof(Blk); c->used=0; c->prev=b; b->size=n;
                 if((u64)NEXT(c)<hend)NEXT(c)->prev=c; }
-            b->used=1; b->owner=cur&&cur->app?cur->id:0; hint=b; hused+=b->size; return b+1; }
+            b->used=1; b->owner=cur&&cur->app?(cur->grp?cur->grp:cur->id):0; hint=b; hused+=b->size; return b+1; }
     if(cur&&cur->app) app_die("The system ran out of memory.");
     klog("kernel out of memory\n"); for(;;) asm("cli;hlt");
 }

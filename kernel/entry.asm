@@ -157,4 +157,8 @@ global roots_bin
 section .rodata
 align 4
 roots_bin: incbin ROOTS
+global framework_dex, framework_end
+align 16
+framework_dex: incbin "kernel/framework.dex"
+framework_end: dd 0
 section .note.GNU-stack noalloc noexec nowrite progbits
