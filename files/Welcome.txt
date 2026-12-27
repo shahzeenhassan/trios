@@ -1,0 +1,9 @@
+Welcome to TriOS!
+
+Double-click an icon to open it.
+
+  .exe  runs Windows programs (64-bit)
+  .apk  runs Android apps
+  .dmg  opens Mac disk images; double-click an app inside to run it
+
+The TriOS button at the bottom left closes a stuck app, restarts or shuts down.

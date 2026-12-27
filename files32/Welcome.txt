@@ -1,0 +1,9 @@
+Welcome to TriOS (32-bit version)!
+
+Double-click an icon to open it.
+
+  .exe  runs Windows programs (32-bit)
+  .apk  runs Android apps
+  .dmg  opens Mac disk images (the Mac apps inside need 64-bit TriOS)
+
+The TriOS button at the bottom left closes a stuck app, restarts or shuts down.
