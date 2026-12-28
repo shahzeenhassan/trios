@@ -22,7 +22,7 @@ public interface Iterable<T>{java.util.Iterator<T> iterator();default void forEa
 //@java/lang/AutoCloseable
 public interface AutoCloseable{void close()throws Exception;}
 //@java/lang/Runtime
-public class Runtime{static Runtime r=new Runtime();public static Runtime getRuntime(){return r;}public int availableProcessors(){return 1;}public long freeMemory(){return trios.N.free();}public long totalMemory(){return trios.N.total();}public long maxMemory(){return trios.N.total();}public void gc(){}public void exit(int c){System.exit(c);}public void addShutdownHook(Thread t){}}
+public class Runtime{static Runtime r=new Runtime();public void loadLibrary(String s){System.loadLibrary(s);}public void load(String s){System.load(s);}public static Runtime getRuntime(){return r;}public int availableProcessors(){return 1;}public long freeMemory(){return trios.N.free();}public long totalMemory(){return trios.N.total();}public long maxMemory(){return trios.N.total();}public void gc(){}public void exit(int c){System.exit(c);}public void addShutdownHook(Thread t){}}
 //@java/lang/StackTraceElement
 public final class StackTraceElement implements java.io.Serializable{String c,m;public StackTraceElement(String a,String b,String f,int d){c=a;m=b;}public String getClassName(){return c;}public String getMethodName(){return m;}public String getFileName(){return "";}public int getLineNumber(){return 0;}public boolean isNativeMethod(){return false;}public String toString(){return c+"."+m;}}
 //@java/lang/ClassLoader

@@ -11,6 +11,11 @@ x86_64-w64-mingw32-g++ -O2 -s -static -o $O/cpp.exe conf/cpp.cpp & b=$!
  javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar:$SDK_BT/core-lambda-stubs.jar -d $O/dbc db/src/t/Db.java 2>&1 | grep -A3 'error:' || true
  ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/dbd $(find $O/dbc -name '*.class')
  cd $O/dbd; python3 -c "import zipfile;z=zipfile.ZipFile('../db.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')") & d=$!
-r=0; for p in $a $b $c $d; do wait $p || r=1; done
+(mkdir -p $O/natc $O/natd $O/natl/lib/arm64-v8a; clang --target=aarch64-linux-android21 -O2 -fPIC -shared -nostdlib -o $O/natl/lib/arm64-v8a/libnat.so nat/jni/nat.c
+ $SDK_BT/aapt2 link -o $O/nat.apk -I $SDK_PL/android.jar --manifest nat/AndroidManifest.xml
+ javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar -d $O/natc nat/src/t/Nat.java 2>&1 | grep -A3 'error:' || true
+ ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/natd $(find $O/natc -name '*.class')
+ cd $O/natd; python3 -c "import zipfile;z=zipfile.ZipFile('../nat.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')"; cd ../natl; python3 -c "import zipfile;z=zipfile.ZipFile('../nat.apk','a',zipfile.ZIP_DEFLATED);z.write('lib/arm64-v8a/libnat.so')") & e=$!
+r=0; for p in $a $b $c $d $e; do wait $p || r=1; done
 P=../build/tests32; mkdir -p $P; for x in crt crash spin; do i686-w64-mingw32-gcc -O1 -w -o $P/$x.exe conf/$x.c; done; i686-w64-mingw32-g++ -O2 -s -static -o $P/cpp.exe conf/cpp.cpp # for trios-32.iso
 S=../build/samples/dmg; for m in bzip2 raw; do python3 ../tools/mkdmg.py $S Spending $O/$m.dmg $m; done; ls $O; exit $r
