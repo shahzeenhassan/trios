@@ -97,8 +97,8 @@ static void jni(Cpu*c,int i){
     case 222:{Obj*o=OB(1);if(A(2))*(u8*)(up)A(2)=0;RET(o?(u64)(up)o->f:0);}case 223:return;
     case 226:RET(gref(OB(1)));case 227:gdel(OB(1));return;
     case 228:RET(TH->exc!=0);
-    case 229:{Cls*k=cls_get("Ljava/nio/DirectByteBuffer;");if(k->builtin==2)k=cls_get("Ljava/nio/ByteBuffer;");Obj*o=arr_new(cls_get("[B"),0);(void)k;(void)o;RET(0);}
-    case 230:{Obj*o=OB(1);if(!o)RET(0);u64 r=call_virt(o,"address","()J",0,0,0);if(!r){Obj*a=(Obj*)(up)call_virt(o,"array","()[B",0,0,0);if(a)r=(u64)(up)a->f+(u32)call_virt(o,"arrayOffset","()I",0,0,0);}RET(r);}
+    case 229:{Obj*o=(Obj*)(up)call_static("Ljava/nio/ByteBuffer;","direct","(JI)Ljava/nio/ByteBuffer;",2,A(1),(u32)A(2),0);RET(keep(o));}
+    case 230:{Obj*o=OB(1);if(!o)RET(0);RET(call_virt(o,"address","()J",0,0,0));}
     case 231:{Obj*o=OB(1);RET(o?(i64)(i32)call_virt(o,"capacity","()I",0,0,0):-1);}
     case 232:RET(1);
     }
@@ -111,17 +111,20 @@ J10()J10(1)J10(2)J10(3)J10(4)J10(5)J10(6)J10(7)J10(8)J10(9)J10(10)J10(11)J10(12)
 static const Host jt[]={J10()J10(1)J10(2)J10(3)J10(4)J10(5)J10(6)J10(7)J10(8)J10(9)J10(10)J10(11)J10(12)J10(13)J10(14)J10(15)J10(16)J10(17)J10(18)J10(19)J10(20)J10(21)J10(22)J(230)J(231)J(232)};
 // JavaVM: AttachCurrentThread, GetEnv and friends
 static void vm_ok(Cpu*c){c->x[0]=0;}static void vm_env(Cpu*c){if(c->x[1])*(u64*)(up)c->x[1]=ENV();c->x[0]=0;}
-static void setup(void){if(ready)return;ready=1;arm_init();bionic_init();for(int i=0;i<NENV;i++)envtab[i]=arm_thunk(arm_host_add(jt[i]));envobj[0]=(u64)(up)envtab;int ok=arm_host_add(vm_ok),en=arm_host_add(vm_env);for(int i=0;i<8;i++)vmtab[i]=arm_thunk(ok);vmtab[4]=vmtab[6]=vmtab[7]=arm_thunk(en);vmobj[0]=(u64)(up)vmtab;}
+void gl_arm_register(void);static void setup(void){if(ready)return;ready=1;arm_init();bionic_init();gl_arm_register();for(int i=0;i<NENV;i++)envtab[i]=arm_thunk(arm_host_add(jt[i]));envobj[0]=(u64)(up)envtab;int ok=arm_host_add(vm_ok),en=arm_host_add(vm_env);for(int i=0;i<8;i++)vmtab[i]=arm_thunk(ok);vmtab[4]=vmtab[6]=vmtab[7]=arm_thunk(en);vmobj[0]=(u64)(up)vmtab;}
 // ---- System.loadLibrary: the library and the libraries it needs come from the APK's lib/arm64-v8a folder
 static const char*abi="lib/arm64-v8a/";
 static int sysl(const char*n){static const char*s[]={"libc.so","libm.so","libdl.so","liblog.so","libandroid.so","libGLESv1_CM.so","libGLESv2.so","libGLESv3.so","libEGL.so","libOpenSLES.so","libz.so","libjnigraphics.so","libstdc++.so","libvulkan.so","libmediandk.so","libaaudio.so","libOpenMAXAL.so",0};for(int i=0;s[i];i++)if(!strcmp(n,s[i]))return 1;return 0;}
 static So*need(const char*n){for(So*s=so_list;s;s=s->next)if(!strcmp(s->name,n))return s;if(sysl(n))return 0;char p[300];ksnprintf(p,300,"%s%s",abi,n);u64 sz;u8*d=zip_get(p,&sz);if(!d){klog("[%s] native library %s needs %s, which is missing\n",cur->name,"?",n);return 0;}So*s=so_load(n,d,sz,need);kfree(d);if(s){extern void so_tls_update(void);so_tls_update();so_init(s);}return s;}
+// where emulated code was when it crashed: library, nearest exported function, offset
+static void where(u64 pc,char*o,int cap){for(So*s=so_list;s;s=s->next){u64 b=(u64)(up)s->base;if(pc<b||pc>=b+s->size+0x200000)continue;const char*best=0;u64 bv=0;typedef struct{u32 name;u8 info,other;u16 shndx;u64 value,size;}Sy;Sy*sy=(Sy*)s->symtab;for(u64 i=1;i<s->nsyms;i++){u64 v=b+sy[i].value;if(sy[i].shndx&&v<=pc&&v>=bv&&(sy[i].info&15)==2){bv=v;best=s->strtab+sy[i].name;}}ksnprintf(o,cap,"%s+0x%llx (%s+0x%llx)",s->name,pc-b,best?best:"?",best?pc-bv:0);return;}ksnprintf(o,cap,"0x%llx",pc);}
+static void arm_fault(void){Cpu*c=arm_cur;if(!c)return;char w[300],l[300];where(c->pc-4,w,300);where(c->x[30],l,300);klog("[%s] native code crashed at %s, called from %s; x0=%llx x1=%llx x8=%llx\n",cur->name,w,l,c->x[0],c->x[1],c->x[8]);}
 static void on_missing(const char*n){app_die("The app's native code needs a system function TriOS does not have yet:\n\n%s",n);}
 static void on_unknown(Cpu*c,u32 ins){app_die("The app's native code used an ARM instruction TriOS cannot run yet (%08x at %llx).",ins,(u64)(c->pc-4));}
 static void nfname(const char*c,char*o){u32 h=5381;for(const char*p=VM->pkg;*p;p++)h=h*33^(u8)*p;ksnprintf(o,64,"~%x%s",h,strlen(c)>50?c+strlen(c)-50:c);for(char*p=o;*p;p++)if(*p=='/'||*p=='\\')*p='|';}
 static int st_read(const char*p,u8**d,u64*n){char b[64];nfname(p,b);File*f=fs_find(b);if(!f)return 0;*d=kmalloc(f->size+1);memcpy(*d,f->data,f->size);*n=f->size;return 1;}
 static int st_write(const char*p,const u8*d,u64 n){char b[64];nfname(p,b);File*f=fs_create(b);if(!f)return 0;f->size=0;fs_write(f,0,d,n);return 1;}
 static int st_del(const char*p){char b[64];nfname(p,b);File*f=fs_find(b);if(f)f->used=0;return f!=0;}
-const char*jni_load(const char*name){setup();bionic_fread_=st_read;bionic_fwrite_=st_write;bionic_fdel_=st_del;arm_unknown=on_unknown;so_on_missing(on_missing);char n[200];const char*b=strrchr(name,'/');b=b?b+1:name;if(!strncmp(b,"lib",3)&&strstr(b,".so"))strlcpy(n,b,200);else ksnprintf(n,200,"lib%s.so",b);
+const char*jni_load(const char*name){setup();fault_hook=arm_fault;bionic_fread_=st_read;bionic_fwrite_=st_write;bionic_fdel_=st_del;arm_unknown=on_unknown;so_on_missing(on_missing);char n[200];const char*b=strrchr(name,'/');b=b?b+1:name;if(!strncmp(b,"lib",3)&&strstr(b,".so"))strlcpy(n,b,200);else ksnprintf(n,200,"lib%s.so",b);
     for(So*s=so_list;s;s=s->next)if(!strcmp(s->name,n))return 0;char p[300];ksnprintf(p,300,"%s%s",abi,n);u64 sz;u8*d=zip_get(p,&sz);if(!d){static char e[300];ksnprintf(e,300,"The app's native library %s is not in this .apk for 64-bit ARM processors.",n);return e;}
     So*s=so_load(n,d,sz,need);kfree(d);if(!s)return so_err;extern void so_tls_update(void);so_tls_update();so_init(s);u64 onload=so_sym(s,"JNI_OnLoad");if(onload){u64 a[2]={JVM(),0};Cpu*c=cpu();int l0=nloc;arm_call(c,onload,2,a);nloc=l0;}return 0;}

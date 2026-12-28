@@ -9,5 +9,5 @@ javac -nowarn -encoding UTF-8 -source 8 -target 8 -XDignore.symbol.file -Xmaxerr
 # inner classes of classes built into the C core (such as android.graphics.Paint$Cap) are compiled on their own,
 # so that the rest of the library still sees them as Android's inner classes
 javac -nowarn -encoding UTF-8 -source 8 -target 8 -XDignore.symbol.file -bootclasspath "$ANDROID_JAR" -cp $T/cls -d $T/cls $(find $T/src2 -name '*.java') 2>&1 | grep -v '^warning\|^Note\|JAVA_TOOL' || true
-java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 24 --android-platform-build --lib "$ANDROID_JAR" --output $T/dex $(find $T/cls -name '*.class') 2>&1 | grep -v JAVA_TOOL | head -20
+java -cp "$R8_JAR" com.android.tools.r8.D8 --release --min-api 33 --android-platform-build --lib "$ANDROID_JAR" --output $T/dex $(find $T/cls -name '*.class') 2>&1 | grep -v JAVA_TOOL | head -20
 cp $T/dex/classes.dex ../kernel/framework.dex; ls -l ../kernel/framework.dex

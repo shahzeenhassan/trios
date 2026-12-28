@@ -99,6 +99,7 @@ void task_kill(Task*t){ // t must not be running
 static Task*dead;
 void reap(void){if(dead){Task*t=dead;dead=0;task_kill(t);}}
 void task_exit(void){while(dead)yield();dead=cur;cur->state=T_FREE;schedule();for(;;);}
+void(*fault_hook)(void);
 void app_die(const char*f,...){char b[512];va_list ap;va_start(ap,f);VA v=KVA(ap);vfmt(b,sizeof b,f,&v);va_end(ap);klog("[%s] died: %s\n",cur->name,b);
     if(!cur->app)for(;;)asm("cli;hlt");
     char t[80];ksnprintf(t,80,"%s stopped",cur->name);msgbox(t,b,0);if(cur->grp){Task*m=&tasks[cur->grp];cur->grp=0;cur->app=1;task_kill(m);}task_exit();}
@@ -133,6 +134,7 @@ void trap(Regs*r,Fx*fx){
     static const char*nm[]={"divided by zero","hit a debug trap","","hit a breakpoint","overflowed","went out of bounds","ran an unsupported instruction","","double-faulted","","","","","broke a protection rule","used memory it does not own","","did an invalid calculation","used misaligned data","","did an invalid SIMD calculation"};
     klog("trap %lld err %llx rip %llx cr2 %llx rsp %llx task %s cs %llx\n",(u64)r->vec,(u64)r->err,(u64)r->rip,rdcr2(),(u64)r->rsp,cur?cur->name:"-",(u64)r->cs);
     if(!cur||!cur->app||r->vec==8){for(;;)asm("cli;hlt");}
+    if(fault_hook)fault_hook();
     if(r->vec==14)app_die("The program used memory it does not own (address 0x%llx, at 0x%llx).",rdcr2(),(u64)r->rip);
     app_die("The program %s (at 0x%llx).",r->vec<20?nm[r->vec]:"crashed",(u64)r->rip);
 }

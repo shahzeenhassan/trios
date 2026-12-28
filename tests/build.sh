@@ -16,6 +16,10 @@ x86_64-w64-mingw32-g++ -O2 -s -static -o $O/cpp.exe conf/cpp.cpp & b=$!
  javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar -d $O/natc nat/src/t/Nat.java 2>&1 | grep -A3 'error:' || true
  ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/natd $(find $O/natc -name '*.class')
  cd $O/natd; python3 -c "import zipfile;z=zipfile.ZipFile('../nat.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')"; cd ../natl; python3 -c "import zipfile;z=zipfile.ZipFile('../nat.apk','a',zipfile.ZIP_DEFLATED);z.write('lib/arm64-v8a/libnat.so')") & e=$!
-r=0; for p in $a $b $c $d $e; do wait $p || r=1; done
+(mkdir -p $O/glc $O/gld; $SDK_BT/aapt2 link -o $O/gl.apk -I $SDK_PL/android.jar --manifest gl/AndroidManifest.xml
+ javac -nowarn -source 8 -target 8 -bootclasspath $SDK_PL/android.jar -d $O/glc gl/src/t/Gl.java 2>&1 | grep -A3 'error:' || true
+ ${D8:-$SDK_BT/d8} --release --min-api 21 --lib $SDK_PL/android.jar --output $O/gld $(find $O/glc -name '*.class')
+ cd $O/gld; python3 -c "import zipfile;z=zipfile.ZipFile('../gl.apk','a',zipfile.ZIP_DEFLATED);z.write('classes.dex')") & f=$!
+r=0; for p in $a $b $c $d $e $f; do wait $p || r=1; done
 P=../build/tests32; mkdir -p $P; for x in crt crash spin; do i686-w64-mingw32-gcc -O1 -w -o $P/$x.exe conf/$x.c; done; i686-w64-mingw32-g++ -O2 -s -static -o $P/cpp.exe conf/cpp.cpp # for trios-32.iso
 S=../build/samples/dmg; for m in bzip2 raw; do python3 ../tools/mkdmg.py $S Spending $O/$m.dmg $m; done; ls $O; exit $r

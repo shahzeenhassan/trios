@@ -21,3 +21,4 @@ void arm_init(void);
 u64 arm_call(Cpu*c,u64 addr,int n,const u64*args);
 // called for an instruction the emulator does not know
 extern void(*arm_unknown)(Cpu*c,u32 ins);
+extern Cpu*arm_cur;  // the emulated processor that is running, if any

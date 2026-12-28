@@ -1,0 +1,326 @@
+// OpenGL on TriOS, Java side: GLSurfaceView, EGL (javax.microedition.khronos.egl), GLUtils and android.opengl.Matrix.
+// Drawing happens on the main thread: each frame runs the app's renderer into TriOS's software GL context (kernel/gl.c),
+// then the picture is copied into the view's bitmap.
+//@javax/microedition/khronos/opengles/GL
+public interface GL{}
+//@javax/microedition/khronos/opengles/GL10
+public interface GL10 extends GL{int GL_ADD=0x104,GL_ALPHA_TEST=0xBC0,GL_BLEND=0xBE2,GL_COLOR_ARRAY=0x8076,GL_COLOR_BUFFER_BIT=0x4000,GL_DEPTH_BUFFER_BIT=0x100,GL_DEPTH_TEST=0xB71,GL_FLOAT=0x1406,GL_LIGHTING=0xB50,GL_LINES=1,GL_LINE_STRIP=3,GL_LINE_LOOP=2,GL_MODELVIEW=0x1700,GL_MODULATE=0x2100,GL_NORMAL_ARRAY=0x8075,GL_ONE=1,GL_ONE_MINUS_SRC_ALPHA=0x303,GL_POINTS=0,GL_PROJECTION=0x1701,GL_REPLACE=0x1E01,GL_SRC_ALPHA=0x302,GL_TEXTURE=0x1702,GL_TEXTURE_2D=0xDE1,GL_TEXTURE_COORD_ARRAY=0x8078,GL_TRIANGLES=4,GL_TRIANGLE_FAN=6,GL_TRIANGLE_STRIP=5,GL_UNSIGNED_BYTE=0x1401,GL_UNSIGNED_SHORT=0x1403,GL_VERTEX_ARRAY=0x8074,GL_FIXED=0x140C,GL_SMOOTH=0x1D01,GL_FLAT=0x1D00;
+ void glActiveTexture(int a);
+ void glAlphaFunc(int f,float r);
+ void glAlphaFuncx(int f,int r);
+ void glBindTexture(int t,int x);
+ void glBlendFunc(int s,int d);
+ void glClear(int m);
+ void glClearColor(float r,float g,float b,float a);
+ void glClearColorx(int r,int g,int b,int a);
+ void glClearDepthf(float d);
+ void glClearDepthx(int d);
+ void glClearStencil(int s);
+ void glClientActiveTexture(int t);
+ void glColor4f(float r,float g,float b,float a);
+ void glColor4x(int r,int g,int b,int a);
+ void glColorMask(boolean r,boolean g,boolean b,boolean a);
+ void glColorPointer(int s,int t,int st,java.nio.Buffer p);
+ void glCompressedTexImage2D(int t,int l,int f,int w,int h,int b,int n,java.nio.Buffer d);
+ void glCompressedTexSubImage2D(int t,int l,int x,int y,int w,int h,int f,int n,java.nio.Buffer d);
+ void glCopyTexImage2D(int t,int l,int f,int x,int y,int w,int h,int b);
+ void glCopyTexSubImage2D(int t,int l,int xo,int yo,int x,int y,int w,int h);
+ void glCullFace(int m);
+ void glDeleteTextures(int n,int[] t,int o);
+ void glDeleteTextures(int n,java.nio.IntBuffer t);
+ void glDepthFunc(int f);
+ void glDepthMask(boolean m);
+ void glDepthRangef(float n,float f);
+ void glDepthRangex(int n,int f);
+ void glDisable(int c);
+ void glDisableClientState(int a);
+ void glDrawArrays(int m,int f,int c);
+ void glDrawElements(int m,int c,int t,java.nio.Buffer i);
+ void glEnable(int c);
+ void glEnableClientState(int a);
+ void glFinish();
+ void glFlush();
+ void glFogf(int p,float v);
+ void glFogfv(int p,float[] v,int o);
+ void glFogfv(int p,java.nio.FloatBuffer v);
+ void glFogx(int p,int v);
+ void glFogxv(int p,int[] v,int o);
+ void glFogxv(int p,java.nio.IntBuffer v);
+ void glFrontFace(int m);
+ void glFrustumf(float l,float r,float b,float t,float n,float f);
+ void glFrustumx(int l,int r,int b,int t,int n,int f);
+ void glGenTextures(int n,int[] t,int o);
+ void glGenTextures(int n,java.nio.IntBuffer t);
+ int glGetError();
+ void glGetIntegerv(int p,int[] v,int o);
+ void glGetIntegerv(int p,java.nio.IntBuffer v);
+ String glGetString(int n);
+ void glHint(int t,int m);
+ void glLightModelf(int p,float v);
+ void glLightModelfv(int p,float[] v,int o);
+ void glLightModelfv(int p,java.nio.FloatBuffer v);
+ void glLightModelx(int p,int v);
+ void glLightModelxv(int p,int[] v,int o);
+ void glLightModelxv(int p,java.nio.IntBuffer v);
+ void glLightf(int l,int p,float v);
+ void glLightfv(int l,int p,float[] v,int o);
+ void glLightfv(int l,int p,java.nio.FloatBuffer v);
+ void glLightx(int l,int p,int v);
+ void glLightxv(int l,int p,int[] v,int o);
+ void glLightxv(int l,int p,java.nio.IntBuffer v);
+ void glLineWidth(float w);
+ void glLineWidthx(int w);
+ void glLoadIdentity();
+ void glLoadMatrixf(float[] m,int o);
+ void glLoadMatrixf(java.nio.FloatBuffer m);
+ void glLoadMatrixx(int[] m,int o);
+ void glLoadMatrixx(java.nio.IntBuffer m);
+ void glLogicOp(int o);
+ void glMaterialf(int f,int p,float v);
+ void glMaterialfv(int f,int p,float[] v,int o);
+ void glMaterialfv(int f,int p,java.nio.FloatBuffer v);
+ void glMaterialx(int f,int p,int v);
+ void glMaterialxv(int f,int p,int[] v,int o);
+ void glMaterialxv(int f,int p,java.nio.IntBuffer v);
+ void glMatrixMode(int m);
+ void glMultMatrixf(float[] m,int o);
+ void glMultMatrixf(java.nio.FloatBuffer m);
+ void glMultMatrixx(int[] m,int o);
+ void glMultMatrixx(java.nio.IntBuffer m);
+ void glMultiTexCoord4f(int t,float s,float u,float r,float q);
+ void glMultiTexCoord4x(int t,int s,int u,int r,int q);
+ void glNormal3f(float x,float y,float z);
+ void glNormal3x(int x,int y,int z);
+ void glNormalPointer(int t,int st,java.nio.Buffer p);
+ void glOrthof(float l,float r,float b,float t,float n,float f);
+ void glOrthox(int l,int r,int b,int t,int n,int f);
+ void glPixelStorei(int p,int v);
+ void glPointSize(float s);
+ void glPointSizex(int s);
+ void glPolygonOffset(float f,float u);
+ void glPolygonOffsetx(int f,int u);
+ void glPopMatrix();
+ void glPushMatrix();
+ void glReadPixels(int x,int y,int w,int h,int f,int t,java.nio.Buffer p);
+ void glRotatef(float a,float x,float y,float z);
+ void glRotatex(int a,int x,int y,int z);
+ void glSampleCoverage(float v,boolean i);
+ void glSampleCoveragex(int v,boolean i);
+ void glScalef(float x,float y,float z);
+ void glScalex(int x,int y,int z);
+ void glScissor(int x,int y,int w,int h);
+ void glShadeModel(int m);
+ void glStencilFunc(int f,int r,int m);
+ void glStencilMask(int m);
+ void glStencilOp(int a,int b,int c);
+ void glTexCoordPointer(int s,int t,int st,java.nio.Buffer p);
+ void glTexEnvf(int t,int p,float v);
+ void glTexEnvfv(int t,int p,float[] v,int o);
+ void glTexEnvfv(int t,int p,java.nio.FloatBuffer v);
+ void glTexEnvx(int t,int p,int v);
+ void glTexEnvxv(int t,int p,int[] v,int o);
+ void glTexEnvxv(int t,int p,java.nio.IntBuffer v);
+ void glTexImage2D(int t,int l,int i,int w,int h,int b,int f,int ty,java.nio.Buffer d);
+ void glTexParameterf(int t,int p,float v);
+ void glTexParameterx(int t,int p,int v);
+ void glTexSubImage2D(int t,int l,int x,int y,int w,int h,int f,int ty,java.nio.Buffer d);
+ void glTranslatef(float x,float y,float z);
+ void glTranslatex(int x,int y,int z);
+ void glVertexPointer(int s,int t,int st,java.nio.Buffer p);
+ void glViewport(int x,int y,int w,int h);}
+//@javax/microedition/khronos/opengles/GL11
+public interface GL11 extends GL10{int GL_ARRAY_BUFFER=0x8892,GL_ELEMENT_ARRAY_BUFFER=0x8893,GL_STATIC_DRAW=0x88E4,GL_DYNAMIC_DRAW=0x88E8,GL_GENERATE_MIPMAP=0x8191;
+ void glTexParameteri(int t,int p,int v);void glTexParameteriv(int t,int p,int[] v,int o);void glTexParameteriv(int t,int p,java.nio.IntBuffer v);void glTexParameterfv(int t,int p,float[] v,int o);void glTexParameterfv(int t,int p,java.nio.FloatBuffer v);void glTexEnvi(int t,int p,int v);void glColor4ub(byte r,byte g,byte b,byte a);
+ void glGenBuffers(int n,int[] b,int o);void glGenBuffers(int n,java.nio.IntBuffer b);void glDeleteBuffers(int n,int[] b,int o);void glDeleteBuffers(int n,java.nio.IntBuffer b);void glBindBuffer(int t,int b);void glBufferData(int t,int n,java.nio.Buffer d,int u);void glBufferSubData(int t,int o,int n,java.nio.Buffer d);boolean glIsBuffer(int b);boolean glIsTexture(int t);boolean glIsEnabled(int c);
+ void glGetFloatv(int p,float[] v,int o);void glGetFloatv(int p,java.nio.FloatBuffer v);void glGetBooleanv(int p,boolean[] v,int o);void glPointParameterf(int p,float v);void glPointParameterfv(int p,float[] v,int o);
+ void glVertexPointer(int s,int t,int st,int off);void glColorPointer(int s,int t,int st,int off);void glTexCoordPointer(int s,int t,int st,int off);void glNormalPointer(int t,int st,int off);void glDrawElements(int m,int c,int t,int off);}
+//@javax/microedition/khronos/opengles/GL10Ext
+public interface GL10Ext extends GL{}
+//@javax/microedition/khronos/opengles/GL11Ext
+public interface GL11Ext extends GL{}
+//@javax/microedition/khronos/opengles/GL11ExtensionPack
+public interface GL11ExtensionPack extends GL{}
+//@javax/microedition/khronos/egl/EGL
+public interface EGL{}
+//@javax/microedition/khronos/egl/EGLDisplay
+public abstract class EGLDisplay{public EGLDisplay(){}}
+//@javax/microedition/khronos/egl/EGLConfig
+public abstract class EGLConfig{public EGLConfig(){}}
+//@javax/microedition/khronos/egl/EGLSurface
+public abstract class EGLSurface{public EGLSurface(){}}
+//@javax/microedition/khronos/egl/EGLContext
+public abstract class EGLContext{static final EGL egl=new trios.Egl();public EGLContext(){}public static EGL getEGL(){return egl;}public abstract javax.microedition.khronos.opengles.GL getGL();}
+//@javax/microedition/khronos/egl/EGL10
+public interface EGL10 extends EGL{Object EGL_DEFAULT_DISPLAY=null;EGLContext EGL_NO_CONTEXT=null;EGLDisplay EGL_NO_DISPLAY=null;EGLSurface EGL_NO_SURFACE=null;
+ int EGL_SUCCESS=0x3000,EGL_NONE=0x3038,EGL_RED_SIZE=0x3024,EGL_GREEN_SIZE=0x3023,EGL_BLUE_SIZE=0x3022,EGL_ALPHA_SIZE=0x3021,EGL_DEPTH_SIZE=0x3025,EGL_STENCIL_SIZE=0x3026,EGL_RENDERABLE_TYPE=0x3040,EGL_SAMPLES=0x3031,EGL_SAMPLE_BUFFERS=0x3032,EGL_WIDTH=0x3057,EGL_HEIGHT=0x3056,EGL_VENDOR=0x3053,EGL_VERSION=0x3054,EGL_EXTENSIONS=0x3055,EGL_DRAW=0x3059,EGL_READ=0x305A;
+ boolean eglChooseConfig(EGLDisplay d,int[] attr,EGLConfig[] cfg,int size,int[] num);boolean eglCopyBuffers(EGLDisplay d,EGLSurface s,Object p);EGLContext eglCreateContext(EGLDisplay d,EGLConfig c,EGLContext share,int[] attr);EGLSurface eglCreatePbufferSurface(EGLDisplay d,EGLConfig c,int[] attr);
+ EGLSurface eglCreatePixmapSurface(EGLDisplay d,EGLConfig c,Object p,int[] attr);EGLSurface eglCreateWindowSurface(EGLDisplay d,EGLConfig c,Object w,int[] attr);boolean eglDestroyContext(EGLDisplay d,EGLContext c);boolean eglDestroySurface(EGLDisplay d,EGLSurface s);boolean eglGetConfigAttrib(EGLDisplay d,EGLConfig c,int a,int[] v);
+ boolean eglGetConfigs(EGLDisplay d,EGLConfig[] c,int size,int[] num);EGLContext eglGetCurrentContext();EGLDisplay eglGetCurrentDisplay();EGLSurface eglGetCurrentSurface(int r);EGLDisplay eglGetDisplay(Object d);int eglGetError();boolean eglInitialize(EGLDisplay d,int[] v);boolean eglMakeCurrent(EGLDisplay d,EGLSurface dr,EGLSurface rd,EGLContext c);
+ boolean eglQueryContext(EGLDisplay d,EGLContext c,int a,int[] v);String eglQueryString(EGLDisplay d,int n);boolean eglQuerySurface(EGLDisplay d,EGLSurface s,int a,int[] v);boolean eglSwapBuffers(EGLDisplay d,EGLSurface s);boolean eglTerminate(EGLDisplay d);boolean eglWaitGL();boolean eglWaitNative(int e,Object b);}
+//@javax/microedition/khronos/egl/EGL11
+public interface EGL11 extends EGL10{int EGL_CONTEXT_LOST=0x300E;}
+//@trios/Egl
+public final class Egl implements javax.microedition.khronos.egl.EGL11{// the one display, config, surface and context TriOS's software GL has
+ static final javax.microedition.khronos.egl.EGLDisplay D=new javax.microedition.khronos.egl.EGLDisplay(){};static final javax.microedition.khronos.egl.EGLConfig CF=new javax.microedition.khronos.egl.EGLConfig(){};static final javax.microedition.khronos.egl.EGLSurface S=new javax.microedition.khronos.egl.EGLSurface(){};
+ static final javax.microedition.khronos.opengles.GL10 GL=new Gl10();static final javax.microedition.khronos.egl.EGLContext X=new javax.microedition.khronos.egl.EGLContext(){public javax.microedition.khronos.opengles.GL getGL(){return GL;}};
+ public static int attr(int a){switch(a){case 0x3024:case 0x3023:case 0x3022:case 0x3021:return 8;case 0x3025:return 24;case 0x3026:return 8;case 0x3040:return 4|64;case 0x3033:return 5;case 0x3027:return 0x3038;case 0x3020:return 32;case 0x3028:return 1;case 0x302E:return 1;case 0x3031:case 0x3032:return 0;}return 0;}
+ public boolean eglChooseConfig(javax.microedition.khronos.egl.EGLDisplay d,int[] a,javax.microedition.khronos.egl.EGLConfig[] c,int size,int[] num){if(c!=null&&size>0)c[0]=CF;if(num!=null&&num.length>0)num[0]=1;return true;}
+ public boolean eglCopyBuffers(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface s,Object p){return true;}
+ public javax.microedition.khronos.egl.EGLContext eglCreateContext(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,javax.microedition.khronos.egl.EGLContext s,int[] a){return X;}
+ public javax.microedition.khronos.egl.EGLSurface eglCreatePbufferSurface(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,int[] a){return S;}public javax.microedition.khronos.egl.EGLSurface eglCreatePixmapSurface(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,Object p,int[] a){return S;}
+ public javax.microedition.khronos.egl.EGLSurface eglCreateWindowSurface(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,Object w,int[] a){return S;}
+ public boolean eglDestroyContext(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLContext c){return true;}public boolean eglDestroySurface(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface s){return true;}
+ public boolean eglGetConfigAttrib(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,int a,int[] v){v[0]=attr(a);return true;}
+ public boolean eglGetConfigs(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig[] c,int size,int[] num){return eglChooseConfig(d,null,c,size,num);}
+ public javax.microedition.khronos.egl.EGLContext eglGetCurrentContext(){return X;}public javax.microedition.khronos.egl.EGLDisplay eglGetCurrentDisplay(){return D;}public javax.microedition.khronos.egl.EGLSurface eglGetCurrentSurface(int r){return S;}public javax.microedition.khronos.egl.EGLDisplay eglGetDisplay(Object o){return D;}
+ public int eglGetError(){return 0x3000;}public boolean eglInitialize(javax.microedition.khronos.egl.EGLDisplay d,int[] v){if(v!=null&&v.length>=2){v[0]=1;v[1]=4;}return true;}
+ public boolean eglMakeCurrent(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface a,javax.microedition.khronos.egl.EGLSurface b,javax.microedition.khronos.egl.EGLContext c){return true;}
+ public boolean eglQueryContext(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLContext c,int a,int[] v){v[0]=a==0x3098?2:0;return true;}
+ public String eglQueryString(javax.microedition.khronos.egl.EGLDisplay d,int n){return n==0x3053?"TriOS":n==0x3054?"1.4 TriOS":"";}
+ public boolean eglQuerySurface(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface s,int a,int[] v){v[0]=0;return true;}public boolean eglSwapBuffers(javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface s){return true;}
+ public boolean eglTerminate(javax.microedition.khronos.egl.EGLDisplay d){return true;}public boolean eglWaitGL(){return true;}public boolean eglWaitNative(int e,Object b){return true;}}
+//@android/opengl/GLSurfaceView
+public class GLSurfaceView extends SurfaceView{public static final int RENDERMODE_WHEN_DIRTY=0,RENDERMODE_CONTINUOUSLY=1,DEBUG_CHECK_GL_ERROR=1,DEBUG_LOG_GL_CALLS=2;
+ public interface Renderer{void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,javax.microedition.khronos.egl.EGLConfig c);void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl,int w,int h);void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl);}
+ public interface EGLConfigChooser{javax.microedition.khronos.egl.EGLConfig chooseConfig(javax.microedition.khronos.egl.EGL10 egl,javax.microedition.khronos.egl.EGLDisplay d);}
+ public interface EGLContextFactory{javax.microedition.khronos.egl.EGLContext createContext(javax.microedition.khronos.egl.EGL10 egl,javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c);void destroyContext(javax.microedition.khronos.egl.EGL10 egl,javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLContext x);}
+ public interface EGLWindowSurfaceFactory{javax.microedition.khronos.egl.EGLSurface createWindowSurface(javax.microedition.khronos.egl.EGL10 egl,javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLConfig c,Object w);void destroySurface(javax.microedition.khronos.egl.EGL10 egl,javax.microedition.khronos.egl.EGLDisplay d,javax.microedition.khronos.egl.EGLSurface s);}
+ public interface GLWrapper{javax.microedition.khronos.opengles.GL wrap(javax.microedition.khronos.opengles.GL gl);}
+ Renderer rend;int mode=1,dbg;long ctx;boolean created,paused,dirty=true,sched,resized,preserve;int gw,gh;final ArrayList<Runnable> q=new ArrayList<Runnable>();EGLConfigChooser chooser;EGLContextFactory cfac;EGLWindowSurfaceFactory sfac;long last;
+ public GLSurfaceView(Context c){super(c);}public GLSurfaceView(Context c,AttributeSet a){super(c,a);}
+ public void setRenderer(Renderer r){if(rend!=null)throw new IllegalStateException("setRenderer has already been called for this instance.");rend=r;sched();}
+ public void setEGLContextClientVersion(int v){}public void setEGLConfigChooser(EGLConfigChooser c){chooser=c;}public void setEGLConfigChooser(boolean d){}public void setEGLConfigChooser(int r,int g,int b,int a,int d,int s){}
+ public void setEGLContextFactory(EGLContextFactory f){cfac=f;}public void setEGLWindowSurfaceFactory(EGLWindowSurfaceFactory f){sfac=f;}public void setGLWrapper(GLWrapper w){}public void setDebugFlags(int f){dbg=f;}public int getDebugFlags(){return dbg;}public void setPreserveEGLContextOnPause(boolean b){preserve=b;}public boolean getPreserveEGLContextOnPause(){return preserve;}
+ public void setRenderMode(int m){mode=m;sched();}public int getRenderMode(){return mode;}public void requestRender(){dirty=true;sched();}
+ public void onPause(){paused=true;}public void onResume(){paused=false;dirty=true;sched();}
+ public void queueEvent(Runnable r){if(r==null)throw new IllegalArgumentException("r must not be null");synchronized(q){q.add(r);}sched();}
+ protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(w<=0||h<=0)return;gw=w;gh=h;if(ctx==0)ctx=N.glNew(w,h);else N.glResize(ctx,w,h);resized=true;dirty=true;sched();}
+ protected void onAttachedToWindow(){super.onAttachedToWindow();sched();}
+ protected void onDetachedFromWindow(){super.onDetachedFromWindow();paused=true;}
+ final Runnable frame=new Runnable(){public void run(){sched=false;draw1();}};
+ void sched(){if(sched||rend==null||paused)return;sched=true;long now=android.os.SystemClock.uptimeMillis();long wait=Math.max(1,16-(now-last));App.handler().postDelayed(frame,wait);}
+ void draw1(){if(paused||ctx==0||rend==null)return;N.glMake(ctx);last=android.os.SystemClock.uptimeMillis();javax.microedition.khronos.opengles.GL10 gl=trios.Egl.GL;
+  ArrayList<Runnable> evs;synchronized(q){evs=new ArrayList<Runnable>(q);q.clear();}for(Runnable r:evs)r.run();
+  if(!created){created=true;javax.microedition.khronos.egl.EGL10 egl=(javax.microedition.khronos.egl.EGL10)javax.microedition.khronos.egl.EGLContext.getEGL();javax.microedition.khronos.egl.EGLConfig cf=trios.Egl.CF;if(chooser!=null){javax.microedition.khronos.egl.EGLConfig c=chooser.chooseConfig(egl,trios.Egl.D);if(c!=null)cf=c;}if(cfac!=null)cfac.createContext(egl,trios.Egl.D,cf);if(sfac!=null)sfac.createWindowSurface(egl,trios.Egl.D,cf,getHolder());rend.onSurfaceCreated(gl,cf);resized=true;}
+  if(resized){resized=false;rend.onSurfaceChanged(gl,gw,gh);}
+  if(mode==RENDERMODE_CONTINUOUSLY||dirty){dirty=false;rend.onDrawFrame(gl);if(buf==null||buf.getWidth()!=gw||buf.getHeight()!=gh)buf=Bitmap.createBitmap(gw,gh,Bitmap.Config.ARGB_8888);N.glPresent(ctx,buf);invalidate();}
+  if(mode==RENDERMODE_CONTINUOUSLY)sched();}}
+//@android/opengl/GLUtils
+public final class GLUtils{GLUtils(){}
+ public static int getInternalFormat(Bitmap b){return b.hasAlpha()?0x1908:0x1907;}public static int getType(Bitmap b){return 0x1401;}
+ public static void texImage2D(int t,int l,int f,Bitmap b,int type,int border){N.glBitmap(t,l,b,0,0,0);}public static void texImage2D(int t,int l,int f,Bitmap b,int border){N.glBitmap(t,l,b,0,0,0);}public static void texImage2D(int t,int l,Bitmap b,int border){N.glBitmap(t,l,b,0,0,0);}
+ public static void texSubImage2D(int t,int l,int x,int y,Bitmap b){N.glBitmap(t,l,b,1,x,y);}public static void texSubImage2D(int t,int l,int x,int y,Bitmap b,int f,int type){N.glBitmap(t,l,b,1,x,y);}
+ public static String getEGLErrorString(int e){return e==0x3000?"EGL_SUCCESS":"0x"+Integer.toHexString(e);}}
+//@android/opengl/Matrix
+public class Matrix{public Matrix(){}
+ public static void multiplyMM(float[] r,int ro,float[] l,int lo,float[] rr,int rro){float[] t=new float[16];for(int i=0;i<4;i++)for(int j=0;j<4;j++){float s=0;for(int k=0;k<4;k++)s+=l[lo+k*4+j]*rr[rro+i*4+k];t[i*4+j]=s;}System.arraycopy(t,0,r,ro,16);}
+ public static void multiplyMV(float[] r,int ro,float[] m,int mo,float[] v,int vo){float x=v[vo],y=v[vo+1],z=v[vo+2],w=v[vo+3];for(int i=0;i<4;i++)r[ro+i]=m[mo+i]*x+m[mo+4+i]*y+m[mo+8+i]*z+m[mo+12+i]*w;}
+ public static void transposeM(float[] r,int ro,float[] m,int mo){for(int i=0;i<4;i++){int b=i*4+mo;r[i+ro]=m[b];r[i+4+ro]=m[b+1];r[i+8+ro]=m[b+2];r[i+12+ro]=m[b+3];}}
+ public static boolean invertM(float[] inv,int io,float[] m,int mo){float[] a=new float[16];System.arraycopy(m,mo,a,0,16);float[] o=new float[16];
+  o[0]=a[5]*a[10]*a[15]-a[5]*a[11]*a[14]-a[9]*a[6]*a[15]+a[9]*a[7]*a[14]+a[13]*a[6]*a[11]-a[13]*a[7]*a[10];o[4]=-a[4]*a[10]*a[15]+a[4]*a[11]*a[14]+a[8]*a[6]*a[15]-a[8]*a[7]*a[14]-a[12]*a[6]*a[11]+a[12]*a[7]*a[10];o[8]=a[4]*a[9]*a[15]-a[4]*a[11]*a[13]-a[8]*a[5]*a[15]+a[8]*a[7]*a[13]+a[12]*a[5]*a[11]-a[12]*a[7]*a[9];o[12]=-a[4]*a[9]*a[14]+a[4]*a[10]*a[13]+a[8]*a[5]*a[14]-a[8]*a[6]*a[13]-a[12]*a[5]*a[10]+a[12]*a[6]*a[9];
+  o[1]=-a[1]*a[10]*a[15]+a[1]*a[11]*a[14]+a[9]*a[2]*a[15]-a[9]*a[3]*a[14]-a[13]*a[2]*a[11]+a[13]*a[3]*a[10];o[5]=a[0]*a[10]*a[15]-a[0]*a[11]*a[14]-a[8]*a[2]*a[15]+a[8]*a[3]*a[14]+a[12]*a[2]*a[11]-a[12]*a[3]*a[10];o[9]=-a[0]*a[9]*a[15]+a[0]*a[11]*a[13]+a[8]*a[1]*a[15]-a[8]*a[3]*a[13]-a[12]*a[1]*a[11]+a[12]*a[3]*a[9];o[13]=a[0]*a[9]*a[14]-a[0]*a[10]*a[13]-a[8]*a[1]*a[14]+a[8]*a[2]*a[13]+a[12]*a[1]*a[10]-a[12]*a[2]*a[9];
+  o[2]=a[1]*a[6]*a[15]-a[1]*a[7]*a[14]-a[5]*a[2]*a[15]+a[5]*a[3]*a[14]+a[13]*a[2]*a[7]-a[13]*a[3]*a[6];o[6]=-a[0]*a[6]*a[15]+a[0]*a[7]*a[14]+a[4]*a[2]*a[15]-a[4]*a[3]*a[14]-a[12]*a[2]*a[7]+a[12]*a[3]*a[6];o[10]=a[0]*a[5]*a[15]-a[0]*a[7]*a[13]-a[4]*a[1]*a[15]+a[4]*a[3]*a[13]+a[12]*a[1]*a[7]-a[12]*a[3]*a[5];o[14]=-a[0]*a[5]*a[14]+a[0]*a[6]*a[13]+a[4]*a[1]*a[14]-a[4]*a[2]*a[13]-a[12]*a[1]*a[6]+a[12]*a[2]*a[5];
+  o[3]=-a[1]*a[6]*a[11]+a[1]*a[7]*a[10]+a[5]*a[2]*a[11]-a[5]*a[3]*a[10]-a[9]*a[2]*a[7]+a[9]*a[3]*a[6];o[7]=a[0]*a[6]*a[11]-a[0]*a[7]*a[10]-a[4]*a[2]*a[11]+a[4]*a[3]*a[10]+a[8]*a[2]*a[7]-a[8]*a[3]*a[6];o[11]=-a[0]*a[5]*a[11]+a[0]*a[7]*a[9]+a[4]*a[1]*a[11]-a[4]*a[3]*a[9]-a[8]*a[1]*a[7]+a[8]*a[3]*a[5];o[15]=a[0]*a[5]*a[10]-a[0]*a[6]*a[9]-a[4]*a[1]*a[10]+a[4]*a[2]*a[9]+a[8]*a[1]*a[6]-a[8]*a[2]*a[5];
+  float det=a[0]*o[0]+a[1]*o[4]+a[2]*o[8]+a[3]*o[12];if(det==0)return false;det=1/det;for(int i=0;i<16;i++)inv[io+i]=o[i]*det;return true;}
+ public static void orthoM(float[] m,int o,float l,float r,float b,float t,float n,float f){if(l==r||t==b||n==f)throw new IllegalArgumentException();float rw=1/(r-l),rh=1/(t-b),rd=1/(f-n);setIdentityM(m,o);m[o]=2*rw;m[o+5]=2*rh;m[o+10]=-2*rd;m[o+12]=-(r+l)*rw;m[o+13]=-(t+b)*rh;m[o+14]=-(f+n)*rd;}
+ public static void frustumM(float[] m,int o,float l,float r,float b,float t,float n,float f){float rw=1/(r-l),rh=1/(t-b),rd=1/(n-f);for(int i=0;i<16;i++)m[o+i]=0;m[o]=2*n*rw;m[o+5]=2*n*rh;m[o+8]=(r+l)*rw;m[o+9]=(t+b)*rh;m[o+10]=(f+n)*rd;m[o+11]=-1;m[o+14]=2*f*n*rd;}
+ public static void perspectiveM(float[] m,int o,float fovy,float asp,float n,float f){float fv=(float)(1/Math.tan(fovy*(Math.PI/360.0)));float rd=1/(n-f);for(int i=0;i<16;i++)m[o+i]=0;m[o]=fv/asp;m[o+5]=fv;m[o+10]=(f+n)*rd;m[o+11]=-1;m[o+14]=2*f*n*rd;}
+ public static float length(float x,float y,float z){return (float)Math.sqrt(x*x+y*y+z*z);}
+ public static void setIdentityM(float[] m,int o){for(int i=0;i<16;i++)m[o+i]=0;for(int i=0;i<16;i+=5)m[o+i]=1;}
+ public static void scaleM(float[] r,int ro,float[] m,int mo,float x,float y,float z){for(int i=0;i<4;i++){r[ro+i]=m[mo+i]*x;r[ro+4+i]=m[mo+4+i]*y;r[ro+8+i]=m[mo+8+i]*z;r[ro+12+i]=m[mo+12+i];}}
+ public static void scaleM(float[] m,int o,float x,float y,float z){for(int i=0;i<4;i++){m[o+i]*=x;m[o+4+i]*=y;m[o+8+i]*=z;}}
+ public static void translateM(float[] r,int ro,float[] m,int mo,float x,float y,float z){for(int i=0;i<12;i++)r[ro+i]=m[mo+i];for(int i=0;i<4;i++)r[ro+12+i]=m[mo+i]*x+m[mo+4+i]*y+m[mo+8+i]*z+m[mo+12+i];}
+ public static void translateM(float[] m,int o,float x,float y,float z){for(int i=0;i<4;i++)m[o+12+i]+=m[o+i]*x+m[o+4+i]*y+m[o+8+i]*z;}
+ public static void rotateM(float[] r,int ro,float[] m,int mo,float a,float x,float y,float z){float[] t=new float[16];setRotateM(t,0,a,x,y,z);multiplyMM(r,ro,m,mo,t,0);}
+ public static void rotateM(float[] m,int o,float a,float x,float y,float z){float[] t=new float[16],s=new float[16];setRotateM(t,0,a,x,y,z);System.arraycopy(m,o,s,0,16);multiplyMM(m,o,s,0,t,0);}
+ public static void setRotateM(float[] m,int o,float a,float x,float y,float z){m[o+3]=m[o+7]=m[o+11]=m[o+12]=m[o+13]=m[o+14]=0;m[o+15]=1;double r=a*(Math.PI/180.0);float s=(float)Math.sin(r),c=(float)Math.cos(r);
+  if(x==1&&y==0&&z==0){m[o+5]=c;m[o+10]=c;m[o+6]=s;m[o+9]=-s;m[o+1]=m[o+2]=m[o+4]=m[o+8]=0;m[o]=1;}else if(x==0&&y==1&&z==0){m[o]=c;m[o+10]=c;m[o+8]=s;m[o+2]=-s;m[o+1]=m[o+4]=m[o+6]=m[o+9]=0;m[o+5]=1;}else if(x==0&&y==0&&z==1){m[o]=c;m[o+5]=c;m[o+1]=s;m[o+4]=-s;m[o+2]=m[o+6]=m[o+8]=m[o+9]=0;m[o+10]=1;}
+  else{float len=length(x,y,z);if(len!=1){float rl=1/len;x*=rl;y*=rl;z*=rl;}float nc=1-c,xy=x*y,yz=y*z,zx=z*x,xs=x*s,ys=y*s,zs=z*s;m[o]=x*x*nc+c;m[o+4]=xy*nc-zs;m[o+8]=zx*nc+ys;m[o+1]=xy*nc+zs;m[o+5]=y*y*nc+c;m[o+9]=yz*nc-xs;m[o+2]=zx*nc-ys;m[o+6]=yz*nc+xs;m[o+10]=z*z*nc+c;}}
+ public static void setRotateEulerM(float[] m,int o,float x,float y,float z){float[] a=new float[16],b=new float[16],t=new float[16];setRotateM(a,0,x,1,0,0);setRotateM(b,0,y,0,1,0);multiplyMM(t,0,a,0,b,0);setRotateM(a,0,z,0,0,1);multiplyMM(m,o,t,0,a,0);}
+ public static void setLookAtM(float[] rm,int o,float ex,float ey,float ez,float cx,float cy,float cz,float ux,float uy,float uz){float fx=cx-ex,fy=cy-ey,fz=cz-ez;float rl=1/length(fx,fy,fz);fx*=rl;fy*=rl;fz*=rl;float sx=fy*uz-fz*uy,sy=fz*ux-fx*uz,sz=fx*uy-fy*ux;float rls=1/length(sx,sy,sz);sx*=rls;sy*=rls;sz*=rls;float vx=sy*fz-sz*fy,vy=sz*fx-sx*fz,vz=sx*fy-sy*fx;
+  rm[o]=sx;rm[o+1]=vx;rm[o+2]=-fx;rm[o+3]=0;rm[o+4]=sy;rm[o+5]=vy;rm[o+6]=-fy;rm[o+7]=0;rm[o+8]=sz;rm[o+9]=vz;rm[o+10]=-fz;rm[o+11]=0;rm[o+12]=0;rm[o+13]=0;rm[o+14]=0;rm[o+15]=1;translateM(rm,o,-ex,-ey,-ez);}}
+//@trios/Gl10
+public final class Gl10 implements javax.microedition.khronos.opengles.GL11{// OpenGL ES 1.x on top of TriOS's ES 2.0: fixed-function state, drawn with generated shaders
+ final float[][] mv=new float[32][16],pr=new float[8][16],tx=new float[8][16];int mvi,pri,txi,mode=0x1700;final float[] col={1,1,1,1},nrm={0,0,1};float ps=1;
+ boolean tex,alpha,light,colmat,lit[]=new boolean[8];int afunc=0x207;float aref;int env=0x2100;final float[][] lpos=new float[8][],ldif=new float[8][],lamb=new float[8][];final float[] gamb={0.2f,0.2f,0.2f,1},mamb={0.2f,0.2f,0.2f,1},mdif={0.8f,0.8f,0.8f,1};
+ static final int V=0,C=1,T=2,N=3;final boolean[] on=new boolean[4];final int[] sz=new int[4],ty=new int[4],st=new int[4],off=new int[4];final Object[] arr=new Object[4];
+ final java.util.HashMap<Integer,int[]> progs=new java.util.HashMap<Integer,int[]>();
+ public Gl10(){for(float[] m:mv)android.opengl.Matrix.setIdentityM(m,0);for(float[] m:pr)android.opengl.Matrix.setIdentityM(m,0);for(float[] m:tx)android.opengl.Matrix.setIdentityM(m,0);for(int i=0;i<8;i++){lpos[i]=new float[]{0,0,1,0};ldif[i]=i==0?new float[]{1,1,1,1}:new float[]{0,0,0,1};lamb[i]=new float[]{0,0,0,1};}}
+ static float x(int v){return v/65536f;}
+ float[] cur(){return mode==0x1701?pr[pri]:mode==0x1702?tx[txi]:mv[mvi];}
+ // ---- matrices
+ public void glMatrixMode(int m){mode=m;}public void glLoadIdentity(){android.opengl.Matrix.setIdentityM(cur(),0);}public void glLoadMatrixf(float[] m,int o){System.arraycopy(m,o,cur(),0,16);}public void glLoadMatrixf(java.nio.FloatBuffer m){float[] t=new float[16];m.get(t);m.position(m.position()-16);glLoadMatrixf(t,0);}
+ public void glLoadMatrixx(int[] m,int o){float[] t=new float[16];for(int i=0;i<16;i++)t[i]=x(m[o+i]);glLoadMatrixf(t,0);}public void glLoadMatrixx(java.nio.IntBuffer m){int[] t=new int[16];m.get(t);m.position(m.position()-16);glLoadMatrixx(t,0);}
+ public void glMultMatrixf(float[] m,int o){float[] c=cur(),t=new float[16];android.opengl.Matrix.multiplyMM(t,0,c,0,m,o);System.arraycopy(t,0,c,0,16);}public void glMultMatrixf(java.nio.FloatBuffer m){float[] t=new float[16];m.get(t);m.position(m.position()-16);glMultMatrixf(t,0);}
+ public void glMultMatrixx(int[] m,int o){float[] t=new float[16];for(int i=0;i<16;i++)t[i]=x(m[o+i]);glMultMatrixf(t,0);}public void glMultMatrixx(java.nio.IntBuffer m){int[] t=new int[16];m.get(t);m.position(m.position()-16);glMultMatrixx(t,0);}
+ public void glPushMatrix(){if(mode==0x1701){if(pri<7){System.arraycopy(pr[pri],0,pr[pri+1],0,16);pri++;}}else if(mode==0x1702){if(txi<7){System.arraycopy(tx[txi],0,tx[txi+1],0,16);txi++;}}else if(mvi<31){System.arraycopy(mv[mvi],0,mv[mvi+1],0,16);mvi++;}}
+ public void glPopMatrix(){if(mode==0x1701){if(pri>0)pri--;}else if(mode==0x1702){if(txi>0)txi--;}else if(mvi>0)mvi--;}
+ public void glTranslatef(float a,float b,float c){android.opengl.Matrix.translateM(cur(),0,a,b,c);}public void glTranslatex(int a,int b,int c){glTranslatef(x(a),x(b),x(c));}
+ public void glRotatef(float g,float a,float b,float c){android.opengl.Matrix.rotateM(cur(),0,g,a,b,c);}public void glRotatex(int g,int a,int b,int c){glRotatef(x(g),x(a),x(b),x(c));}
+ public void glScalef(float a,float b,float c){android.opengl.Matrix.scaleM(cur(),0,a,b,c);}public void glScalex(int a,int b,int c){glScalef(x(a),x(b),x(c));}
+ public void glOrthof(float l,float r,float b,float t,float n,float f){float[] m=new float[16];android.opengl.Matrix.orthoM(m,0,l,r,b,t,n,f);glMultMatrixf(m,0);}public void glOrthox(int l,int r,int b,int t,int n,int f){glOrthof(x(l),x(r),x(b),x(t),x(n),x(f));}
+ public void glFrustumf(float l,float r,float b,float t,float n,float f){float[] m=new float[16];android.opengl.Matrix.frustumM(m,0,l,r,b,t,n,f);glMultMatrixf(m,0);}public void glFrustumx(int l,int r,int b,int t,int n,int f){glFrustumf(x(l),x(r),x(b),x(t),x(n),x(f));}
+ // ---- current values and arrays
+ public void glColor4f(float r,float g,float b,float a){col[0]=r;col[1]=g;col[2]=b;col[3]=a;}public void glColor4x(int r,int g,int b,int a){glColor4f(x(r),x(g),x(b),x(a));}public void glNormal3f(float a,float b,float c){nrm[0]=a;nrm[1]=b;nrm[2]=c;}public void glNormal3x(int a,int b,int c){glNormal3f(x(a),x(b),x(c));}
+ public void glMultiTexCoord4f(int t,float s,float u,float r,float q){}public void glMultiTexCoord4x(int t,int s,int u,int r,int q){}
+ int which(int a){return a==0x8074?V:a==0x8076?C:a==0x8078?T:a==0x8075?N:-1;}
+ public void glEnableClientState(int a){int k=which(a);if(k>=0)on[k]=true;}public void glDisableClientState(int a){int k=which(a);if(k>=0)on[k]=false;}public void glClientActiveTexture(int t){}
+ void ptr(int k,int s,int t,int stride,java.nio.Buffer p){vbo[k]=0;sz[k]=s;ty[k]=t;st[k]=stride;arr[k]=android.opengl.B.a(p);off[k]=android.opengl.B.o(p);}
+ public void glVertexPointer(int s,int t,int st,java.nio.Buffer p){ptr(V,s,t,st,p);}public void glColorPointer(int s,int t,int st,java.nio.Buffer p){ptr(C,s,t,st,p);}public void glTexCoordPointer(int s,int t,int st,java.nio.Buffer p){ptr(T,s,t,st,p);}public void glNormalPointer(int t,int st,java.nio.Buffer p){ptr(N,3,t,st,p);}
+ // ---- capabilities that only exist in ES 1
+ boolean es1(int c,boolean v){if(c==0xDE1){tex=v;return true;}if(c==0xBC0){alpha=v;return true;}if(c==0xB50){light=v;return true;}if(c>=0x4000&&c<0x4008){lit[c-0x4000]=v;return true;}if(c==0xB57){colmat=v;return true;}return c==0xB60||c==0xBA1||c==0x803A||c==0xB10||c==0xB20||c==0x809D||c==0x0BF2;}
+ public void glEnable(int c){if(!es1(c,true))android.opengl.GLES20.glEnable(c);}public void glDisable(int c){if(!es1(c,false))android.opengl.GLES20.glDisable(c);}
+ public void glAlphaFunc(int f,float r){afunc=f;aref=r;}public void glAlphaFuncx(int f,int r){glAlphaFunc(f,x(r));}
+ public void glTexEnvf(int t,int p,float v){if(p==0x2200)env=(int)v;}public void glTexEnvx(int t,int p,int v){if(p==0x2200)env=v;}public void glTexEnvfv(int t,int p,float[] v,int o){}public void glTexEnvfv(int t,int p,java.nio.FloatBuffer v){}public void glTexEnvxv(int t,int p,int[] v,int o){}public void glTexEnvxv(int t,int p,java.nio.IntBuffer v){}
+ public void glShadeModel(int m){}public void glLogicOp(int o){}public void glFogf(int p,float v){}public void glFogfv(int p,float[] v,int o){}public void glFogfv(int p,java.nio.FloatBuffer v){}public void glFogx(int p,int v){}public void glFogxv(int p,int[] v,int o){}public void glFogxv(int p,java.nio.IntBuffer v){}
+ public void glPointSize(float s){ps=s;}public void glPointSizex(int s){ps=x(s);}
+ // ---- lights: positions are kept in eye space, as ES 1 does
+ public void glLightfv(int l,int p,float[] v,int o){int i=(l-0x4000)&7;float[] c=new float[]{v[o],v[o+1],v[o+2],p==0x1203?v[o+3]:1};if(p==0x1203){float[] e=new float[4];android.opengl.Matrix.multiplyMV(e,0,mv[mvi],0,c,0);lpos[i]=e;}else if(p==0x1201)ldif[i]=c;else if(p==0x1200)lamb[i]=c;}
+ public void glLightfv(int l,int p,java.nio.FloatBuffer v){float[] t=new float[4];int k=Math.min(4,v.remaining());v.get(t,0,k);v.position(v.position()-k);glLightfv(l,p,t,0);}public void glLightf(int l,int p,float v){}public void glLightx(int l,int p,int v){}
+ public void glLightxv(int l,int p,int[] v,int o){float[] t=new float[4];for(int i=0;i<4&&o+i<v.length;i++)t[i]=x(v[o+i]);glLightfv(l,p,t,0);}public void glLightxv(int l,int p,java.nio.IntBuffer v){int[] t=new int[4];int k=Math.min(4,v.remaining());v.get(t,0,k);v.position(v.position()-k);glLightxv(l,p,t,0);}
+ public void glLightModelfv(int p,float[] v,int o){if(p==0xB53)System.arraycopy(v,o,gamb,0,4);}public void glLightModelfv(int p,java.nio.FloatBuffer v){float[] t=new float[4];v.get(t,0,4);v.position(v.position()-4);glLightModelfv(p,t,0);}public void glLightModelf(int p,float v){}public void glLightModelx(int p,int v){}
+ public void glLightModelxv(int p,int[] v,int o){float[] t=new float[4];for(int i=0;i<4;i++)t[i]=x(v[o+i]);glLightModelfv(p,t,0);}public void glLightModelxv(int p,java.nio.IntBuffer v){int[] t=new int[4];v.get(t);v.position(v.position()-4);glLightModelxv(p,t,0);}
+ public void glMaterialfv(int f,int p,float[] v,int o){float[] c={v[o],v[o+1],v[o+2],v[o+3]};if(p==0x1200||p==0x1602)System.arraycopy(c,0,mamb,0,4);if(p==0x1201||p==0x1602)System.arraycopy(c,0,mdif,0,4);}public void glMaterialfv(int f,int p,java.nio.FloatBuffer v){float[] t=new float[4];v.get(t);v.position(v.position()-4);glMaterialfv(f,p,t,0);}public void glMaterialf(int f,int p,float v){}public void glMaterialx(int f,int p,int v){}
+ public void glMaterialxv(int f,int p,int[] v,int o){float[] t=new float[4];for(int i=0;i<4;i++)t[i]=x(v[o+i]);glMaterialfv(f,p,t,0);}public void glMaterialxv(int f,int p,java.nio.IntBuffer v){int[] t=new int[4];v.get(t);v.position(v.position()-4);glMaterialxv(f,p,t,0);}
+ // ---- drawing: a shader for each combination of features
+ int[] prog(int key){int[] p=progs.get(key);if(p!=null)return p;boolean t=(key&1)!=0,ca=(key&2)!=0,at=(key&4)!=0,li=(key&8)!=0;int ev=key>>8;
+  String vs="uniform mat4 mvp;uniform mat4 mvm;uniform mat4 tm;uniform vec4 ucol;uniform float psz;uniform vec4 lp0,lp1,ld0,ld1,la0,la1,gam,mam,mdi;uniform float l0,l1,cm;attribute vec4 apos;attribute vec4 acol;attribute vec4 atex;attribute vec3 anrm;varying vec4 vcol;varying vec2 vtex;\n"
+   +"void main(){gl_Position=mvp*apos;gl_PointSize=psz;vec4 c="+(ca?"acol":"ucol")+";"+(t?"vtex=(tm*atex).xy;":"vtex=vec2(0.0);")
+   +(li?"vec3 n=normalize((mvm*vec4(anrm,0.0)).xyz);vec3 e=(mvm*apos).xyz;vec4 dif=cm>0.5?c:mdi;vec4 amb=cm>0.5?c:mam;vec4 r=gam*amb;if(l0>0.5){vec3 L=lp0.w==0.0?normalize(lp0.xyz):normalize(lp0.xyz-e);r+=la0*amb+ld0*dif*max(dot(n,L),0.0);}if(l1>0.5){vec3 L=lp1.w==0.0?normalize(lp1.xyz):normalize(lp1.xyz-e);r+=la1*amb+ld1*dif*max(dot(n,L),0.0);}c=vec4(clamp(r.rgb,0.0,1.0),dif.a);":"")
+   +"vcol=c;}";
+  String cond=afunc==0x200?"false":afunc==0x201?"a<ar":afunc==0x202?"a==ar":afunc==0x203?"a<=ar":afunc==0x204?"a>ar":afunc==0x205?"a!=ar":afunc==0x206?"a>=ar":"true";
+  String comb=!t?"":ev==0x1E01?"c=tx;":ev==0x2101?"c=vec4(mix(c.rgb,tx.rgb,tx.a),c.a);":ev==0x104?"c=vec4(c.rgb+tx.rgb,c.a*tx.a);":ev==0xBE2?"c=vec4(mix(c.rgb,vec3(1.0),tx.rgb),c.a*tx.a);":"c=c*tx;";
+  String fs="precision mediump float;uniform sampler2D s;uniform float ar;varying vec4 vcol;varying vec2 vtex;void main(){vec4 c=vcol;"+(t?"vec4 tx=texture2D(s,vtex);":"")+comb+(at?"float a=c.a;if(!("+cond+"))discard;":"")+"gl_FragColor=c;}";
+  int pg=android.opengl.GLES20.glCreateProgram();int a=android.opengl.GLES20.glCreateShader(0x8B31),b=android.opengl.GLES20.glCreateShader(0x8B30);android.opengl.GLES20.glShaderSource(a,vs);android.opengl.GLES20.glShaderSource(b,fs);android.opengl.GLES20.glCompileShader(a);android.opengl.GLES20.glCompileShader(b);android.opengl.GLES20.glAttachShader(pg,a);android.opengl.GLES20.glAttachShader(pg,b);
+  android.opengl.GLES20.glBindAttribLocation(pg,0,"apos");android.opengl.GLES20.glBindAttribLocation(pg,1,"acol");android.opengl.GLES20.glBindAttribLocation(pg,2,"atex");android.opengl.GLES20.glBindAttribLocation(pg,3,"anrm");android.opengl.GLES20.glLinkProgram(pg);
+  String[] un={"mvp","mvm","tm","ucol","psz","lp0","lp1","ld0","ld1","la0","la1","gam","mam","mdi","l0","l1","cm","s","ar"};p=new int[un.length+1];p[0]=pg;for(int i=0;i<un.length;i++)p[i+1]=android.opengl.GLES20.glGetUniformLocation(pg,un[i]);progs.put(key,p);return p;}
+ void setup(){int key=(tex?1:0)|(on[C]?2:0)|(alpha?4:0)|(light?8:0)|((tex?env:0)<<8)|(alpha?(afunc&15)<<4:0);int[] p=prog(key);android.opengl.GLES20.glUseProgram(p[0]);float[] m=new float[16];android.opengl.Matrix.multiplyMM(m,0,pr[pri],0,mv[mvi],0);
+  android.opengl.GLES20.glUniformMatrix4fv(p[1],1,false,m,0);android.opengl.GLES20.glUniformMatrix4fv(p[2],1,false,mv[mvi],0);android.opengl.GLES20.glUniformMatrix4fv(p[3],1,false,tx[txi],0);android.opengl.GLES20.glUniform4fv(p[4],1,col,0);android.opengl.GLES20.glUniform1f(p[5],ps);
+  if(light){android.opengl.GLES20.glUniform4fv(p[6],1,lpos[0],0);android.opengl.GLES20.glUniform4fv(p[7],1,lpos[1],0);android.opengl.GLES20.glUniform4fv(p[8],1,ldif[0],0);android.opengl.GLES20.glUniform4fv(p[9],1,ldif[1],0);android.opengl.GLES20.glUniform4fv(p[10],1,lamb[0],0);android.opengl.GLES20.glUniform4fv(p[11],1,lamb[1],0);android.opengl.GLES20.glUniform4fv(p[12],1,gamb,0);android.opengl.GLES20.glUniform4fv(p[13],1,mamb,0);android.opengl.GLES20.glUniform4fv(p[14],1,mdif,0);android.opengl.GLES20.glUniform1f(p[15],lit[0]?1:0);android.opengl.GLES20.glUniform1f(p[16],lit[1]?1:0);android.opengl.GLES20.glUniform1f(p[17],colmat?1:0);}
+  android.opengl.GLES20.glUniform1i(p[18],0);android.opengl.GLES20.glUniform1f(p[19],aref);
+  for(int k=0;k<4;k++){if(on[k]&&vbo[k]!=0){android.opengl.GLES20.glBindBuffer(0x8892,vbo[k]);android.opengl.GLES20.glVertexAttribPointer(k,sz[k],ty[k],k==C&&ty[k]==0x1401,st[k],off[k]);android.opengl.GLES20.glEnableVertexAttribArray(k);android.opengl.GLES20.glBindBuffer(0x8892,abuf);}else if(on[k]&&arr[k]!=null){android.opengl.GLES20.glBindBuffer(0x8892,0);android.opengl.GLES20.nVertexAttribPointer(k,sz[k],ty[k],k==C&&ty[k]==0x1401,st[k],arr[k],off[k]);android.opengl.GLES20.glEnableVertexAttribArray(k);android.opengl.GLES20.glBindBuffer(0x8892,abuf);}else{android.opengl.GLES20.glDisableVertexAttribArray(k);if(k==N)android.opengl.GLES20.glVertexAttrib4f(3,nrm[0],nrm[1],nrm[2],0);if(k==T)android.opengl.GLES20.glVertexAttrib4f(2,0,0,0,1);}}}
+ public void glTexParameteri(int t,int p,int v){if(p!=0x8191)android.opengl.GLES20.glTexParameteri(t,p,v);}public void glTexParameteriv(int t,int p,int[] v,int o){if(p==0x8B9D)return;glTexParameteri(t,p,v[o]);}public void glTexParameteriv(int t,int p,java.nio.IntBuffer v){glTexParameteri(t,p,v.get(v.position()));}
+ public void glTexParameterfv(int t,int p,float[] v,int o){glTexParameterf(t,p,v[o]);}public void glTexParameterfv(int t,int p,java.nio.FloatBuffer v){glTexParameterf(t,p,v.get(v.position()));}public void glTexEnvi(int t,int p,int v){glTexEnvx(t,p,v);}public void glColor4ub(byte r,byte g,byte b,byte a){glColor4f((r&255)/255f,(g&255)/255f,(b&255)/255f,(a&255)/255f);}
+ public void glGenBuffers(int n,int[] b,int o){android.opengl.GLES20.glGenBuffers(n,b,o);}public void glGenBuffers(int n,java.nio.IntBuffer b){android.opengl.GLES20.glGenBuffers(n,b);}public void glDeleteBuffers(int n,int[] b,int o){android.opengl.GLES20.glDeleteBuffers(n,b,o);}public void glDeleteBuffers(int n,java.nio.IntBuffer b){android.opengl.GLES20.glDeleteBuffers(n,b);}
+ int abuf;public void glBindBuffer(int t,int b){if(t==0x8892)abuf=b;android.opengl.GLES20.glBindBuffer(t,b);}public void glBufferData(int t,int n,java.nio.Buffer d,int u){android.opengl.GLES20.glBufferData(t,n,d,u);}public void glBufferSubData(int t,int o,int n,java.nio.Buffer d){android.opengl.GLES20.glBufferSubData(t,o,n,d);}
+ public boolean glIsBuffer(int b){return android.opengl.GLES20.glIsBuffer(b);}public boolean glIsTexture(int t){return android.opengl.GLES20.glIsTexture(t);}public boolean glIsEnabled(int c){if(c==0xDE1)return tex;if(c==0xBC0)return alpha;if(c==0xB50)return light;return android.opengl.GLES20.glIsEnabled(c);}
+ public void glGetFloatv(int p,float[] v,int o){if(p==0xBA6){System.arraycopy(mv[mvi],0,v,o,16);return;}if(p==0xBA7){System.arraycopy(pr[pri],0,v,o,16);return;}if(p==0xB00){System.arraycopy(col,0,v,o,4);return;}android.opengl.GLES20.glGetFloatv(p,v,o);}public void glGetFloatv(int p,java.nio.FloatBuffer v){float[] t=new float[16];glGetFloatv(p,t,0);int q=v.position();for(int i=0;i<16&&q+i<v.limit();i++)v.put(q+i,t[i]);}
+ public void glGetBooleanv(int p,boolean[] v,int o){android.opengl.GLES20.glGetBooleanv(p,v,o);}public void glPointParameterf(int p,float v){}public void glPointParameterfv(int p,float[] v,int o){}
+ final int[] vbo=new int[4];void bptr(int k,int s,int t,int stride,int o){sz[k]=s;ty[k]=t;st[k]=stride;arr[k]=null;off[k]=o;vbo[k]=abuf;}
+ public void glVertexPointer(int s,int t,int st2,int o){bptr(V,s,t,st2,o);}public void glColorPointer(int s,int t,int st2,int o){bptr(C,s,t,st2,o);}public void glTexCoordPointer(int s,int t,int st2,int o){bptr(T,s,t,st2,o);}public void glNormalPointer(int t,int st2,int o){bptr(N,3,t,st2,o);}
+ public void glDrawElements(int m,int c,int t,int o){setup();android.opengl.GLES20.glDrawElements(m,c,t,o);}
+ public void glDrawArrays(int m,int f,int c){setup();android.opengl.GLES20.glDrawArrays(m,f,c);}public void glDrawElements(int m,int c,int t,java.nio.Buffer i){setup();android.opengl.GLES20.glDrawElements(m,c,t,i);}
+ // ---- the rest is shared with ES 2
+ public void glActiveTexture(int a){android.opengl.GLES20.glActiveTexture(a);}public void glBindTexture(int t,int x){android.opengl.GLES20.glBindTexture(t,x);}public void glBlendFunc(int s,int d){android.opengl.GLES20.glBlendFunc(s,d);}public void glClear(int m){android.opengl.GLES20.glClear(m);}
+ public void glClearColor(float r,float g,float b,float a){android.opengl.GLES20.glClearColor(r,g,b,a);}public void glClearColorx(int r,int g,int b,int a){glClearColor(x(r),x(g),x(b),x(a));}public void glClearDepthf(float d){android.opengl.GLES20.glClearDepthf(d);}public void glClearDepthx(int d){glClearDepthf(x(d));}public void glClearStencil(int s){android.opengl.GLES20.glClearStencil(s);}
+ public void glColorMask(boolean r,boolean g,boolean b,boolean a){android.opengl.GLES20.glColorMask(r,g,b,a);}public void glCompressedTexImage2D(int t,int l,int f,int w,int h,int b,int n,java.nio.Buffer d){android.opengl.GLES20.glCompressedTexImage2D(t,l,f,w,h,b,n,d);}public void glCompressedTexSubImage2D(int t,int l,int x0,int y,int w,int h,int f,int n,java.nio.Buffer d){android.opengl.GLES20.glCompressedTexSubImage2D(t,l,x0,y,w,h,f,n,d);}
+ public void glCopyTexImage2D(int t,int l,int f,int x0,int y,int w,int h,int b){android.opengl.GLES20.glCopyTexImage2D(t,l,f,x0,y,w,h,b);}public void glCopyTexSubImage2D(int t,int l,int xo,int yo,int x0,int y,int w,int h){android.opengl.GLES20.glCopyTexSubImage2D(t,l,xo,yo,x0,y,w,h);}
+ public void glCullFace(int m){android.opengl.GLES20.glCullFace(m);}public void glDeleteTextures(int n,int[] t,int o){android.opengl.GLES20.glDeleteTextures(n,t,o);}public void glDeleteTextures(int n,java.nio.IntBuffer t){android.opengl.GLES20.glDeleteTextures(n,t);}public void glDepthFunc(int f){android.opengl.GLES20.glDepthFunc(f);}public void glDepthMask(boolean m){android.opengl.GLES20.glDepthMask(m);}
+ public void glDepthRangef(float n,float f){android.opengl.GLES20.glDepthRangef(n,f);}public void glDepthRangex(int n,int f){glDepthRangef(x(n),x(f));}public void glFinish(){}public void glFlush(){}public void glFrontFace(int m){android.opengl.GLES20.glFrontFace(m);}
+ public void glGenTextures(int n,int[] t,int o){android.opengl.GLES20.glGenTextures(n,t,o);}public void glGenTextures(int n,java.nio.IntBuffer t){android.opengl.GLES20.glGenTextures(n,t);}public int glGetError(){return android.opengl.GLES20.glGetError();}
+ public void glGetIntegerv(int p,int[] v,int o){if(p==0xD31){v[o]=8;return;}if(p==0x84E2){v[o]=2;return;}if(p==0xD36||p==0xD38||p==0xD39){v[o]=p==0xD36?32:8;return;}android.opengl.GLES20.glGetIntegerv(p,v,o);}public void glGetIntegerv(int p,java.nio.IntBuffer v){int[] t=new int[4];glGetIntegerv(p,t,0);v.put(v.position(),t[0]);}
+ public String glGetString(int n){return android.opengl.GLES20.glGetString(n);}public void glHint(int t,int m){}public void glLineWidth(float w){android.opengl.GLES20.glLineWidth(w);}public void glLineWidthx(int w){glLineWidth(x(w));}public void glPixelStorei(int p,int v){android.opengl.GLES20.glPixelStorei(p,v);}
+ public void glPolygonOffset(float f,float u){android.opengl.GLES20.glPolygonOffset(f,u);}public void glPolygonOffsetx(int f,int u){glPolygonOffset(x(f),x(u));}public void glReadPixels(int x0,int y,int w,int h,int f,int t,java.nio.Buffer p){android.opengl.GLES20.glReadPixels(x0,y,w,h,f,t,p);}
+ public void glSampleCoverage(float v,boolean i){}public void glSampleCoveragex(int v,boolean i){}public void glScissor(int x0,int y,int w,int h){android.opengl.GLES20.glScissor(x0,y,w,h);}public void glStencilFunc(int f,int r,int m){android.opengl.GLES20.glStencilFunc(f,r,m);}public void glStencilMask(int m){android.opengl.GLES20.glStencilMask(m);}public void glStencilOp(int a,int b,int c){android.opengl.GLES20.glStencilOp(a,b,c);}
+ public void glTexImage2D(int t,int l,int i,int w,int h,int b,int f,int ty2,java.nio.Buffer d){android.opengl.GLES20.glTexImage2D(t,l,i,w,h,b,f,ty2,d);}public void glTexParameterf(int t,int p,float v){if(p!=0x8191)android.opengl.GLES20.glTexParameterf(t,p,v);}public void glTexParameterx(int t,int p,int v){if(p!=0x8191)android.opengl.GLES20.glTexParameteri(t,p,v);}
+ public void glTexSubImage2D(int t,int l,int x0,int y,int w,int h,int f,int ty2,java.nio.Buffer d){android.opengl.GLES20.glTexSubImage2D(t,l,x0,y,w,h,f,ty2,d);}public void glViewport(int x0,int y,int w,int h){android.opengl.GLES20.glViewport(x0,y,w,h);}}

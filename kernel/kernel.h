@@ -22,7 +22,7 @@ size_t strlen(const char*); int strcmp(const char*,const char*); int strncmp(con
 int stricmp(const char*,const char*); int strnicmp(const char*,const char*,size_t);
 char *strchr(const char*,int); char *strrchr(const char*,int); char *strstr(const char*,const char*);
 char *kstrdup(const char*); void strlcpy(char*,const char*,size_t);
-void heap_init(u64 start,u64 end); void *kmalloc(size_t); void *kzalloc(size_t); void *krealloc(void*,size_t);
+extern void(*fault_hook)(void); void heap_init(u64 start,u64 end); void *kmalloc(size_t); void *kzalloc(size_t); void *krealloc(void*,size_t);
 void kfree(void*); void heap_free_owner(int id); u64 heap_used(void); u64 heap_size(void); void heap_disown(void*);
 typedef struct { int win, user; u8 *p; struct { u32 gp, fp; u8 *ov, *save; } *sv; } VA;
 #if B32

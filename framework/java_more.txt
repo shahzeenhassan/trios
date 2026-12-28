@@ -420,3 +420,68 @@ public class GeneralSecurityException extends Exception{public GeneralSecurityEx
 public class SecureRandom extends java.util.Random{public SecureRandom(){}public SecureRandom(byte[] s){}public static SecureRandom getInstance(String a){return new SecureRandom();}public static SecureRandom getInstanceStrong(){return new SecureRandom();}public byte[] generateSeed(int n){byte[] b=new byte[n];nextBytes(b);return b;}}
 //@java/security/MessageDigest
 public abstract class MessageDigest{String a;java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();protected MessageDigest(String a){this.a=a;}public static MessageDigest getInstance(String a)throws NoSuchAlgorithmException{String u=a.toUpperCase().replace("-","");if(!u.equals("SHA256")&&!u.equals("MD5")&&!u.equals("SHA1"))throw new NoSuchAlgorithmException(a+" MessageDigest not available");return new MessageDigest(u){};}public void update(byte x){b.write(x);}public void update(byte[] x){b.write(x,0,x.length);}public void update(byte[] x,int o,int n){b.write(x,o,n);}public byte[] digest(byte[] x){update(x);return digest();}public byte[] digest(){byte[] r=trios.X.sha256(b.toByteArray());b.reset();if(a.equals("MD5"))return java.util.Arrays.copyOf(r,16);if(a.equals("SHA1"))return java.util.Arrays.copyOf(r,20);return r;}public void reset(){b.reset();}public String getAlgorithm(){return a;}public int getDigestLength(){return a.equals("MD5")?16:a.equals("SHA1")?20:32;}}
+//@java/util/concurrent/CompletionStage
+public interface CompletionStage<T>{
+ <U> CompletionStage<U> thenApply(java.util.function.Function<? super T,? extends U> f);<U> CompletionStage<U> thenApplyAsync(java.util.function.Function<? super T,? extends U> f);
+ CompletionStage<Void> thenAccept(java.util.function.Consumer<? super T> c);CompletionStage<Void> thenAcceptAsync(java.util.function.Consumer<? super T> c);CompletionStage<Void> thenRun(Runnable r);CompletionStage<Void> thenRunAsync(Runnable r);
+ <U> CompletionStage<U> thenCompose(java.util.function.Function<? super T,? extends CompletionStage<U>> f);<U,V> CompletionStage<V> thenCombine(CompletionStage<? extends U> o,java.util.function.BiFunction<? super T,? super U,? extends V> f);
+ CompletionStage<T> exceptionally(java.util.function.Function<Throwable,? extends T> f);<U> CompletionStage<U> handle(java.util.function.BiFunction<? super T,Throwable,? extends U> f);<U> CompletionStage<U> handleAsync(java.util.function.BiFunction<? super T,Throwable,? extends U> f);
+ CompletionStage<T> whenComplete(java.util.function.BiConsumer<? super T,? super Throwable> a);CompletionStage<T> whenCompleteAsync(java.util.function.BiConsumer<? super T,? super Throwable> a);CompletableFuture<T> toCompletableFuture();}
+//@java/util/concurrent/CompletionException
+public class CompletionException extends RuntimeException{public CompletionException(){}public CompletionException(String m){super(m);}public CompletionException(Throwable c){super(c);}public CompletionException(String m,Throwable c){super(m,c);}}
+//@java/util/concurrent/CompletableFuture
+public class CompletableFuture<T> implements Future<T>,CompletionStage<T>{
+ // the result or the failure; follow-up steps run when it completes (on the thread that completes it, or right away when already done)
+ volatile boolean done;T val;Throwable err;final java.util.ArrayList<Runnable> next=new java.util.ArrayList<Runnable>();
+ static final Executor ASYNC=new Executor(){public void execute(Runnable r){new Thread(r,"CompletableFuture").start();}};
+ public CompletableFuture(){}
+ public static <U> CompletableFuture<U> completedFuture(U v){CompletableFuture<U> f=new CompletableFuture<U>();f.complete(v);return f;}
+ public static <U> CompletableFuture<U> failedFuture(Throwable t){CompletableFuture<U> f=new CompletableFuture<U>();f.completeExceptionally(t);return f;}
+ public static <U> CompletionStage<U> completedStage(U v){return completedFuture(v);}
+ public static <U> CompletableFuture<U> supplyAsync(java.util.function.Supplier<U> s){return supplyAsync(s,ASYNC);}
+ public static <U> CompletableFuture<U> supplyAsync(final java.util.function.Supplier<U> s,Executor e){final CompletableFuture<U> f=new CompletableFuture<U>();e.execute(new Runnable(){public void run(){try{f.complete(s.get());}catch(Throwable t){f.completeExceptionally(t);}}});return f;}
+ public static CompletableFuture<Void> runAsync(Runnable r){return runAsync(r,ASYNC);}
+ public static CompletableFuture<Void> runAsync(final Runnable r,Executor e){final CompletableFuture<Void> f=new CompletableFuture<Void>();e.execute(new Runnable(){public void run(){try{r.run();f.complete(null);}catch(Throwable t){f.completeExceptionally(t);}}});return f;}
+ public static CompletableFuture<Void> allOf(final CompletableFuture<?>... fs){final CompletableFuture<Void> f=new CompletableFuture<Void>();if(fs.length==0){f.complete(null);return f;}final int[] left={fs.length};
+  for(final CompletableFuture<?> x:fs)x.then(new Runnable(){public void run(){synchronized(left){if(x.err!=null&&!f.done)f.completeExceptionally(x.err);if(--left[0]==0&&!f.done)f.complete(null);}}});return f;}
+ public static CompletableFuture<Object> anyOf(final CompletableFuture<?>... fs){final CompletableFuture<Object> f=new CompletableFuture<Object>();for(final CompletableFuture<?> x:fs)x.then(new Runnable(){public void run(){if(x.err!=null)f.completeExceptionally(x.err);else f.complete(x.val);}});return f;}
+ void then(Runnable r){boolean now;synchronized(next){now=done;if(!now)next.add(r);}if(now)r.run();}
+ boolean finish(T v,Throwable t){java.util.ArrayList<Runnable> run;synchronized(next){if(done)return false;val=v;err=t;done=true;run=new java.util.ArrayList<Runnable>(next);next.clear();}for(Runnable r:run)r.run();return true;}
+ public boolean complete(T v){return finish(v,null);}
+ public boolean completeExceptionally(Throwable t){return finish(null,t instanceof CompletionException||t instanceof CancellationException?t:new CompletionException(t));}
+ static Throwable cause(Throwable t){return t instanceof CompletionException&&t.getCause()!=null?t.getCause():t;}
+ public boolean cancel(boolean b){return finish(null,new CancellationException());}public boolean isCancelled(){return done&&err instanceof CancellationException;}public boolean isDone(){return done;}public boolean isCompletedExceptionally(){return done&&err!=null;}
+ public void obtrudeValue(T v){val=v;err=null;done=true;}public int getNumberOfDependents(){return next.size();}
+ void await_(){while(!done){try{Thread.sleep(2);}catch(InterruptedException e){}}}
+ public T get()throws InterruptedException,ExecutionException{await_();if(err instanceof CancellationException)throw (CancellationException)err;if(err!=null)throw new ExecutionException(cause(err));return val;}
+ public T get(long t,TimeUnit u)throws InterruptedException,ExecutionException,TimeoutException{long e=System.currentTimeMillis()+u.toMillis(t);while(!done){if(System.currentTimeMillis()>e)throw new TimeoutException();Thread.sleep(2);}return get();}
+ public T join(){await_();if(err instanceof RuntimeException)throw (RuntimeException)err;if(err!=null)throw new CompletionException(err);return val;}
+ public T getNow(T d){if(!done)return d;return join();}public T resultNow(){if(!done||err!=null)throw new IllegalStateException();return val;}
+ public CompletableFuture<T> toCompletableFuture(){return this;}
+ public CompletableFuture<T> completeAsync(final java.util.function.Supplier<? extends T> s){ASYNC.execute(new Runnable(){public void run(){try{complete(s.get());}catch(Throwable t){completeExceptionally(t);}}});return this;}
+ public CompletableFuture<T> orTimeout(long t,TimeUnit u){return this;}public CompletableFuture<T> completeOnTimeout(T v,long t,TimeUnit u){return this;}
+ // ---- follow-up steps; the Async forms run on another thread
+ <U> CompletableFuture<U> step(final boolean async,final java.util.function.BiFunction<T,Throwable,U> body){final CompletableFuture<U> f=new CompletableFuture<U>();
+  then(new Runnable(){public void run(){Runnable job=new Runnable(){public void run(){try{f.complete(body.apply(val,err));}catch(Throwable t){f.completeExceptionally(t);}}};if(async)ASYNC.execute(job);else job.run();}});return f;}
+ static RuntimeException rethrow(Throwable t){if(t instanceof CompletionException)return (CompletionException)t;return new CompletionException(t);}
+ public <U> CompletableFuture<U> thenApply(final java.util.function.Function<? super T,? extends U> fn){return step(false,new java.util.function.BiFunction<T,Throwable,U>(){public U apply(T v,Throwable t){if(t!=null)throw rethrow(t);return fn.apply(v);}});}
+ public <U> CompletableFuture<U> thenApplyAsync(final java.util.function.Function<? super T,? extends U> fn){return step(true,new java.util.function.BiFunction<T,Throwable,U>(){public U apply(T v,Throwable t){if(t!=null)throw rethrow(t);return fn.apply(v);}});}
+ public <U> CompletableFuture<U> thenApplyAsync(java.util.function.Function<? super T,? extends U> fn,Executor e){return thenApplyAsync(fn);}
+ public CompletableFuture<Void> thenAccept(final java.util.function.Consumer<? super T> c){return step(false,new java.util.function.BiFunction<T,Throwable,Void>(){public Void apply(T v,Throwable t){if(t!=null)throw rethrow(t);c.accept(v);return null;}});}
+ public CompletableFuture<Void> thenAcceptAsync(final java.util.function.Consumer<? super T> c){return step(true,new java.util.function.BiFunction<T,Throwable,Void>(){public Void apply(T v,Throwable t){if(t!=null)throw rethrow(t);c.accept(v);return null;}});}
+ public CompletableFuture<Void> thenAcceptAsync(java.util.function.Consumer<? super T> c,Executor e){return thenAcceptAsync(c);}
+ public CompletableFuture<Void> thenRun(final Runnable r){return step(false,new java.util.function.BiFunction<T,Throwable,Void>(){public Void apply(T v,Throwable t){if(t!=null)throw rethrow(t);r.run();return null;}});}
+ public CompletableFuture<Void> thenRunAsync(final Runnable r){return step(true,new java.util.function.BiFunction<T,Throwable,Void>(){public Void apply(T v,Throwable t){if(t!=null)throw rethrow(t);r.run();return null;}});}
+ public CompletableFuture<Void> thenRunAsync(Runnable r,Executor e){return thenRunAsync(r);}
+ public <U> CompletableFuture<U> thenCompose(final java.util.function.Function<? super T,? extends CompletionStage<U>> fn){final CompletableFuture<U> f=new CompletableFuture<U>();
+  then(new Runnable(){public void run(){if(err!=null){f.completeExceptionally(err);return;}try{final CompletableFuture<U> g=fn.apply(val).toCompletableFuture();g.then(new Runnable(){public void run(){if(g.err!=null)f.completeExceptionally(g.err);else f.complete(g.val);}});}catch(Throwable t){f.completeExceptionally(t);}}});return f;}
+ public <U> CompletableFuture<U> thenComposeAsync(java.util.function.Function<? super T,? extends CompletionStage<U>> fn){return thenCompose(fn);}
+ public <U,V> CompletableFuture<V> thenCombine(CompletionStage<? extends U> o,final java.util.function.BiFunction<? super T,? super U,? extends V> fn){final CompletableFuture<? extends U> g=o.toCompletableFuture();
+  return thenCompose(new java.util.function.Function<T,CompletionStage<V>>(){public CompletionStage<V> apply(final T v){return g.thenApply(new java.util.function.Function<U,V>(){public V apply(U u){return fn.apply(v,u);}});}});}
+ public <U> CompletableFuture<Void> thenAcceptBoth(CompletionStage<? extends U> o,final java.util.function.BiConsumer<? super T,? super U> c){return thenCombine(o,new java.util.function.BiFunction<T,U,Void>(){public Void apply(T a,U b){c.accept(a,b);return null;}});}
+ public CompletableFuture<T> exceptionally(final java.util.function.Function<Throwable,? extends T> fn){return step(false,new java.util.function.BiFunction<T,Throwable,T>(){public T apply(T v,Throwable t){return t!=null?fn.apply(cause(t)):v;}});}
+ public <U> CompletableFuture<U> handle(final java.util.function.BiFunction<? super T,Throwable,? extends U> fn){return step(false,new java.util.function.BiFunction<T,Throwable,U>(){public U apply(T v,Throwable t){return fn.apply(v,t==null?null:cause(t));}});}
+ public <U> CompletableFuture<U> handleAsync(final java.util.function.BiFunction<? super T,Throwable,? extends U> fn){return step(true,new java.util.function.BiFunction<T,Throwable,U>(){public U apply(T v,Throwable t){return fn.apply(v,t==null?null:cause(t));}});}
+ public CompletableFuture<T> whenComplete(final java.util.function.BiConsumer<? super T,? super Throwable> a){return step(false,new java.util.function.BiFunction<T,Throwable,T>(){public T apply(T v,Throwable t){a.accept(v,t==null?null:cause(t));if(t!=null)throw rethrow(t);return v;}});}
+ public CompletableFuture<T> whenCompleteAsync(final java.util.function.BiConsumer<? super T,? super Throwable> a){return step(true,new java.util.function.BiFunction<T,Throwable,T>(){public T apply(T v,Throwable t){a.accept(v,t==null?null:cause(t));if(t!=null)throw rethrow(t);return v;}});}
+ public String toString(){return "CompletableFuture["+(done?(err!=null?"Completed exceptionally":"Completed normally"):"Incomplete")+"]";}}

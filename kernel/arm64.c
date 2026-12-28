@@ -66,9 +66,10 @@ static void fp_dp(Cpu*c,u32 i);
 static void simd(Cpu*c,u32 i);
 // ---- the instruction loop
 static void exec(Cpu*c,u32 i);
-u64 arm_call(Cpu*c,u64 addr,int n,const u64*args){u64 keep_lr=c->x[30],keep_pc=c->pc;for(int k=0;k<n&&k<8;k++)c->x[k]=args[k];c->x[30]=(u64)(uintptr_t)retcode;c->pc=addr;c->depth++;
+Cpu*arm_cur;
+u64 arm_call(Cpu*c,u64 addr,int n,const u64*args){Cpu*keep_cur=arm_cur;arm_cur=c;u64 keep_lr=c->x[30],keep_pc=c->pc;for(int k=0;k<n&&k<8;k++)c->x[k]=args[k];c->x[30]=(u64)(uintptr_t)retcode;c->pc=addr;c->depth++;
     for(;;){u64 pc=c->pc;u32 ins=*(u32*)(uintptr_t)pc;if((ins&0xFFE0001F)==0xD4400000){int k=B(ins,20,5);if(k==ARM_RET_MAGIC&&pc==(u64)(uintptr_t)retcode)break;c->pc=pc+4;if(k<1024&&arm_hosts[k])arm_hosts[k](c);else unk(c,ins);c->steps++;continue;}c->pc=pc+4;exec(c,ins);c->steps++;}
-    c->depth--;c->x[30]=keep_lr;c->pc=keep_pc;return c->x[0];}
+    c->depth--;c->x[30]=keep_lr;c->pc=keep_pc;arm_cur=keep_cur;return c->x[0];}
 static void exec(Cpu*c,u32 i){u32 op0=B(i,28,25);u64 pc=c->pc-4;
     if((op0&0xE)==0x8){// data processing, immediate
         int sf=BIT(i,31),rd=B(i,4,0),rn=B(i,9,5);switch(B(i,25,23)){
@@ -92,8 +93,8 @@ static void exec(Cpu*c,u32 i){u32 op0=B(i,28,25);u64 pc=c->pc-4;
             if((i&0xFFFFF01F)==0xD503201F)return; // hints: NOP, YIELD, PAC, BTI
             if((i&0xFFFFF01F)==0xD503301F)return; // barriers, CLREX
             int L=BIT(i,21),sysreg=B(i,20,5),rt=B(i,4,0);if(B(i,20,19)<2){if((i&0xFFF8F01F)==0xD500401F)return;return unk(c,i);}
-            if(L){u64 v;switch(sysreg){case 0x5E82:v=c->tpidr;break;case 0x5A10:v=((u64)c->fn<<31)|((u64)c->fz<<30)|((u64)c->fc<<29)|((u64)c->fv<<28);break;case 0x5A20:v=c->fpcr;break;case 0x5A21:v=c->fpsr;break;case 0x5F02:case 0x5F01:v=c->steps*16;break;case 0x5F00:v=62500000;break;case 0x4000:v=0x410FD083;break;case 0x5807:v=0x4;break;case 0x5801:v=0x8444C004;break;default:v=0;}SX(c,rt,v);}
-            else{u64 v=X(c,rt);switch(sysreg){case 0x5E82:c->tpidr=v;break;case 0x5A10:nzcv(c,(v>>28)&15);break;case 0x5A20:c->fpcr=v;break;case 0x5A21:c->fpsr=v;break;}}return;}
+            if(L){u64 v;switch(sysreg){case 0xDE82:v=c->tpidr;break;case 0xDA10:v=((u64)c->fn<<31)|((u64)c->fz<<30)|((u64)c->fc<<29)|((u64)c->fv<<28);break;case 0xDA20:v=c->fpcr;break;case 0xDA21:v=c->fpsr;break;case 0xDF02:case 0xDF01:v=c->steps*16;break;case 0xDF00:v=62500000;break;case 0xC000:v=0x410FD083;break;case 0xD807:v=0x4;break;case 0xD801:v=0x8444C004;break;default:v=0;}SX(c,rt,v);}
+            else{u64 v=X(c,rt);switch(sysreg){case 0xDE82:c->tpidr=v;break;case 0xDA10:nzcv(c,(v>>28)&15);break;case 0xDA20:c->fpcr=v;break;case 0xDA21:c->fpsr=v;break;}}return;}
         return unk(c,i);}
     if((op0&5)==4){// loads and stores
         int sz=B(i,31,30),V=BIT(i,26),rt=B(i,4,0),rn=B(i,9,5);
