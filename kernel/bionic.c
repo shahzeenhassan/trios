@@ -97,14 +97,14 @@ static char lineb[2][1024];static int linen[2];static void(*out_sink)(int fd,con
 static void wr(int fd,const char*s,u64 n){if(out_sink){out_sink(fd,s,n);return;}int k=fd==2;for(u64 i=0;i<n;i++){char ch=s[i];if(ch=='\n'||linen[k]>=1000){lineb[k][linen[k]]=0;klog("[native] %s\n",lineb[k]);linen[k]=0;if(ch=='\n')continue;}lineb[k][linen[k]++]=ch;}}
 void bionic_sink(void(*f)(int,const char*,u64)){out_sink=f;}
 static u64 fmt_alloc(const char*f,Va a,char**res){Va b=a;u8 vs[32];if(a.va){memcpy(vs,a.va,32);}char small[256];u64 n=gfmt(small,256,f,&a);char*o=gmalloc(n+1,16);if(n<256)memcpy(o,small,n+1);else{if(b.va)memcpy(b.va,vs,32);gfmt(o,n+1,f,&b);}*res=o;return n;}
-static u64 FILE_IN,FILE_OUT,FILE_ERR;static u8 sF[3*152];
+typedef struct Gf_ Gf_;static void*gf(u64 f);static void gput(void*g,const void*s,u64 n);static void gflush(void*g);static u64 FILE_IN,FILE_OUT,FILE_ERR;static u8 sF[3*152];
 static int fdof(u64 f){if(f==FILE_ERR)return 2;if(f==FILE_OUT)return 1;if(f==FILE_IN)return 0;return -1;}
 F(printf){char*s;u64 n=fmt_alloc(S_(0),vregs(c,1,0),&s);wr(1,s,n);gfree(s);R(n);}F(vprintf){char*s;u64 n=fmt_alloc(S_(0),vlist(c,I(1)),&s);wr(1,s,n);gfree(s);R(n);}
-F(fprintf){char*s;u64 n=fmt_alloc(S_(1),vregs(c,2,0),&s);int fd=fdof(I(0));if(fd>0)wr(fd,s,n);gfree(s);R(n);}F(vfprintf){char*s;u64 n=fmt_alloc(S_(1),vlist(c,I(2)),&s);int fd=fdof(I(0));if(fd>0)wr(fd,s,n);gfree(s);R(n);}
+F(fprintf){char*s;u64 n=fmt_alloc(S_(1),vregs(c,2,0),&s);int fd=fdof(I(0));void*g=gf(I(0));if(g)gput(g,s,n);else if(fd>0)wr(fd,s,n);gfree(s);R(n);}F(vfprintf){char*s;u64 n=fmt_alloc(S_(1),vlist(c,I(2)),&s);int fd=fdof(I(0));void*g=gf(I(0));if(g)gput(g,s,n);else if(fd>0)wr(fd,s,n);gfree(s);R(n);}
 F(sprintf){Va a=vregs(c,2,0);R(gfmt(P(0),~0ull>>1,S_(1),&a));}F(snprintf){Va a=vregs(c,3,0);R(gfmt(P(0),I(1),S_(2),&a));}F(vsprintf){Va a=vlist(c,I(2));R(gfmt(P(0),~0ull>>1,S_(1),&a));}F(vsnprintf){Va a=vlist(c,I(3));R(gfmt(P(0),I(1),S_(2),&a));}
 F(asprintf){char*s;u64 n=fmt_alloc(S_(1),vregs(c,2,0),&s);*(char**)P(0)=s;R(n);}F(vasprintf){char*s;u64 n=fmt_alloc(S_(1),vlist(c,I(2)),&s);*(char**)P(0)=s;R(n);}
-F(puts){const char*s=S_(0);wr(1,s,strlen(s));wr(1,"\n",1);R(1);}F(putchar){char ch=I(0);wr(1,&ch,1);R(I(0)&255);}F(fputs){int fd=fdof(I(1));if(fd>0)wr(fd,S_(0),strlen(S_(0)));R(1);}F(fputc){char ch=I(0);int fd=fdof(I(1));if(fd>0)wr(fd,&ch,1);R(I(0)&255);}
-F(fwrite){int fd=fdof(I(3));if(fd>0)wr(fd,P(0),I(1)*I(2));R(I(2));}F(fflush){R(0);}F(write){int fd=(int)I(0);if(fd==1||fd==2)wr(fd,P(1),I(2));R(I(2));}
+F(puts){const char*s=S_(0);wr(1,s,strlen(s));wr(1,"\n",1);R(1);}F(putchar){char ch=I(0);wr(1,&ch,1);R(I(0)&255);}F(fputs){int fd=fdof(I(1));void*g=gf(I(1));if(g)gput(g,S_(0),strlen(S_(0)));else if(fd>0)wr(fd,S_(0),strlen(S_(0)));R(1);}F(fputc){char ch=I(0);int fd=fdof(I(1));void*g=gf(I(1));if(g)gput(g,&ch,1);else if(fd>0)wr(fd,&ch,1);R(I(0)&255);}
+F(fwrite){int fd=fdof(I(3));void*g=gf(I(3));if(g)gput(g,P(0),I(1)*I(2));else if(fd>0)wr(fd,P(0),I(1)*I(2));R(I(2));}F(fflush){void*g=gf(I(0));if(g)gflush(g);R(0);}F(write){int fd=(int)I(0);if(fd==1||fd==2)wr(fd,P(1),I(2));R(I(2));}
 // ---- Android's log
 static const char*prio_s="??VDIWEF";
 static void logline(int pr,const char*tag,const char*m){if(bionic_log){bionic_log(pr,tag,m);return;}klog("[native %c/%s] %s\n",pr>=0&&pr<8?prio_s[pr]:'?',tag?tag:"",m);}
@@ -144,6 +144,30 @@ static Cpu*main_cpu;
 static void tls_fill(u8*tp){*(u64*)(tp+40)=stack_guard;for(So*s=so_list;s;s=s->next)if(s->tls_size&&s->tls_off+s->tls_size<=65536-64){memcpy(tp+s->tls_off,s->base+s->tls_init,s->tls_filesz);}}
 Cpu*so_cpu(void){if(!main_cpu){Cpu*c=kzalloc(sizeof(Cpu));u8*stk=kmalloc(1<<20);c->x[31]=((u64)(uintptr_t)stk+(1<<20)-64)&~15ull;u8*tp=kzalloc(65536);c->tpidr=(u64)(uintptr_t)tp;tls_fill(tp);main_cpu=c;}return main_cpu;}
 void so_tls_update(void){if(main_cpu)tls_fill((u8*)(uintptr_t)main_cpu->tpidr);}
+// ---- C++ runtime basics
+F(_Znwm){void*p=gmalloc(I(0)?I(0):1,16);if(!p)app_die("The app's native code ran out of memory.");RP(p);}F(_ZdlPv){gfree(P(0));}F(__cxa_pure_virtual){app_die("The app's native code called a pure virtual function.");}
+F(_ZnwmSt11align_val_t){RP(gmalloc(I(0)?I(0):1,I(1)));}
+// ---- setjmp/longjmp: the registers a function must keep, the stack pointer and the return address
+F(setjmp){u64*b=P(0);for(int k=0;k<12;k++)b[k]=c->x[19+k];b[12]=c->x[31];for(int k=0;k<8;k++)b[13+k]=c->v[8+k].d[0];R(0);}
+F(longjmp){u64*b=P(0);u64 v=I(1);for(int k=0;k<12;k++)c->x[19+k]=b[k];c->x[31]=b[12];for(int k=0;k<8;k++){c->v[8+k].d[0]=b[13+k];c->v[8+k].d[1]=0;}R(v?v:1);}
+// ---- files: kept in memory while open; read from and written back to the store TriOS gives (bionic_store)
+int(*bionic_fread_)(const char*path,u8**d,u64*n);int(*bionic_fwrite_)(const char*path,const u8*d,u64 n);int(*bionic_fdel_)(const char*path);
+typedef struct{u32 magic;u8*d;u64 n,cap,pos;int w,eof,err,dirty;char path[200];}Gf;
+static void*gf(u64 f){Gf*g=(Gf*)(uintptr_t)f;return f&&g->magic==0x46494C45?g:0;}
+F(fopen){const char*p=S_(0),*m=S_(1);u8*d=0;u64 n=0;int have=bionic_fread_&&bionic_fread_(p,&d,&n);int w=strchr(m,'w')||strchr(m,'a')||strchr(m,'+');if(!have&&!strchr(m,'w')&&!strchr(m,'a')){err_no=2;R(0);return;}Gf*g=gmalloc(sizeof(Gf),16);memset(g,0,sizeof*g);g->magic=0x46494C45;g->w=w;lcpy(g->path,p,200);
+    if(have&&!strchr(m,'w')){g->cap=n+64;g->d=gmalloc(g->cap,16);memcpy(g->d,d,n);g->n=n;}else{g->cap=64;g->d=gmalloc(64,16);g->dirty=1;}if(have)kfree(d);if(strchr(m,'a'))g->pos=g->n;RP(g);}
+static void gflush(void*gv){Gf*g=gv;if(g->dirty&&g->w&&bionic_fwrite_)bionic_fwrite_(g->path,g->d,g->n);g->dirty=0;}
+F(fclose){Gf*g=gf(I(0));if(!g){R(0);return;}gflush(g);gfree(g->d);g->magic=0;gfree(g);R(0);}
+F(fread){Gf*g=gf(I(3));if(!g){R(0);return;}u64 sz=I(1),want=sz*I(2),left=g->n>g->pos?g->n-g->pos:0;if(!sz){R(0);return;}u64 k=want<left?want:left;k-=k%sz;memcpy(P(0),g->d+g->pos,k);g->pos+=k;if(k<want)g->eof=1;R(k/sz);}
+static void gput(void*gv,const void*s,u64 n){Gf*g=gv;if(g->pos+n>g->cap){u64 c2=(g->pos+n)*2;u8*d=gmalloc(c2,16);memcpy(d,g->d,g->n);gfree(g->d);g->d=d;g->cap=c2;}memcpy(g->d+g->pos,s,n);g->pos+=n;if(g->pos>g->n)g->n=g->pos;g->dirty=1;}
+F(fseek){Gf*g=gf(I(0));if(!g){R(-1);return;}i64 o=(i64)I(1);int wh=(int)I(2);i64 b=wh==1?(i64)g->pos:wh==2?(i64)g->n:0;if(b+o<0){R(-1);return;}g->pos=b+o;g->eof=0;R(0);}
+F(ftell){Gf*g=gf(I(0));R(g?(i64)g->pos:-1);}F(rewind){Gf*g=gf(I(0));if(g){g->pos=0;g->eof=0;}}F(feof){Gf*g=gf(I(0));R(g?g->eof:0);}F(ferror){Gf*g=gf(I(0));R(g?g->err:0);}F(clearerr){Gf*g=gf(I(0));if(g)g->eof=g->err=0;}F(fileno){R(gf(I(0))?3:fdof(I(0)));}
+F(fgetc){Gf*g=gf(I(0));if(!g||g->pos>=g->n){if(g)g->eof=1;R(-1);return;}R(g->d[g->pos++]);}F(ungetc){Gf*g=gf(I(1));if(g&&g->pos){g->pos--;R(I(0));}else R(-1);}
+F(fgets){Gf*g=gf(I(2));char*o=P(0);int n=(int)I(1),k=0;if(!g||g->pos>=g->n){if(g)g->eof=1;R(0);return;}while(k<n-1&&g->pos<g->n){char ch=g->d[g->pos++];o[k++]=ch;if(ch=='\n')break;}o[k]=0;RP(o);}
+F(remove){R(bionic_fdel_&&bionic_fdel_(S_(0))?0:-1);}F(access){u8*d;u64 n;if(bionic_fread_&&bionic_fread_(S_(0),&d,&n)){kfree(d);R(0);}else{err_no=2;R(-1);}}F(mkdir){R(0);}F(getcwd){char*o=P(0);lcpy(o,"/",I(1));RP(o);}
+F(stat){u8*d;u64 n;if(!bionic_fread_||!bionic_fread_(S_(0),&d,&n)){err_no=2;R(-1);return;}kfree(d);u8*st=P(1);memset(st,0,128);*(u32*)(st+16)=0100644;*(i64*)(st+48)=n;R(0);}
+F(fstat){Gf*g=gf(I(0));u8*st=P(1);memset(st,0,128);*(u32*)(st+16)=g?0100644:020666;*(i64*)(st+48)=g?g->n:0;R(0);}
+F(opendir){err_no=2;R(0);}F(closedir){R(0);}F(readdir){R(0);}
 // ---- the table emulated code links against
 #define E(n) {#n,h_##n}
 static const struct{const char*n;Host f;}fns[]={E(malloc),E(free),E(calloc),E(realloc),E(memalign),E(aligned_alloc),E(posix_memalign),E(malloc_usable_size),E(valloc),
@@ -162,11 +186,16 @@ static const struct{const char*n;Host f;}fns[]={E(malloc),E(free),E(calloc),E(re
  {"pthread_cond_init",h_ok0},{"pthread_cond_wait",h_ok0},{"pthread_cond_timedwait",h_ok0},{"pthread_cond_signal",h_ok0},{"pthread_cond_broadcast",h_ok0},{"pthread_cond_destroy",h_ok0},{"pthread_rwlock_rdlock",h_ok0},{"pthread_rwlock_wrlock",h_ok0},{"pthread_rwlock_unlock",h_ok0},{"pthread_rwlock_init",h_ok0},{"pthread_rwlock_destroy",h_ok0},
  {"pthread_attr_init",h_ok0},{"pthread_attr_destroy",h_ok0},{"pthread_attr_setstacksize",h_ok0},{"pthread_attr_setdetachstate",h_ok0},{"pthread_detach",h_ok0},{"pthread_join",h_ok0},{"pthread_setname_np",h_ok0},{"pthread_sigmask",h_ok0},{"sigaction",h_ok0},{"signal",h_ok0},{"sigemptyset",h_ok0},{"sigaddset",h_ok0},{"raise",h_abort},
  E(pthread_self),E(pthread_equal),E(pthread_once),E(pthread_key_create),E(pthread_getspecific),E(pthread_setspecific),{"pthread_key_delete",h_ok0},E(pthread_create),
- E(dlopen),E(dlsym),E(dlclose),E(dlerror),E(dladdr),E(dl_iterate_phdr),E(__emutls_get_address)};
+ E(dlopen),E(dlsym),E(dlclose),E(dlerror),E(dladdr),E(dl_iterate_phdr),E(__emutls_get_address),
+ E(_Znwm),{"_Znam",h__Znwm},{"_ZnwmRKSt9nothrow_t",h__Znwm},{"_ZnamRKSt9nothrow_t",h__Znwm},E(_ZdlPv),{"_ZdaPv",h__ZdlPv},{"_ZdlPvm",h__ZdlPv},{"_ZdaPvm",h__ZdlPv},{"_ZdlPvRKSt9nothrow_t",h__ZdlPv},{"_ZdaPvRKSt9nothrow_t",h__ZdlPv},E(_ZnwmSt11align_val_t),{"_ZnamSt11align_val_t",h__ZnwmSt11align_val_t},{"_ZdlPvSt11align_val_t",h__ZdlPv},{"_ZdaPvSt11align_val_t",h__ZdlPv},E(__cxa_pure_virtual),{"__cxa_deleted_virtual",h___cxa_pure_virtual},
+ E(setjmp),{"_setjmp",h_setjmp},{"sigsetjmp",h_setjmp},E(longjmp),{"_longjmp",h_longjmp},{"siglongjmp",h_longjmp},
+ E(fopen),{"fopen64",h_fopen},E(fclose),E(fread),E(fseek),{"fseeko",h_fseek},{"fseeko64",h_fseek},E(ftell),{"ftello",h_ftell},{"ftello64",h_ftell},E(rewind),E(feof),E(ferror),E(clearerr),E(fileno),E(fgetc),{"getc",h_fgetc},E(ungetc),E(fgets),E(remove),{"unlink",h_remove},E(access),E(mkdir),E(getcwd),E(stat),{"lstat",h_stat},{"stat64",h_stat},E(fstat),{"fstat64",h_fstat},E(opendir),E(closedir),E(readdir)};
 F(bzero){memset(P(0),0,I(1));}
 F(__vsnprintf_chk){Va a=vlist(c,I(5));R(gfmt(P(0),I(1),S_(4),&a));}F(__sprintf_chk){Va a=vregs(c,4,0);R(gfmt(P(0),~0ull>>1,S_(3),&a));}F(__snprintf_chk){Va a=vregs(c,5,0);R(gfmt(P(0),I(1),S_(4),&a));}
+
 static HostSym*tab;
-void bionic_init(void){if(tab)return;int n=LEN(fns);tab=kzalloc(sizeof(HostSym)*(n+16));int k=0;for(int i=0;i<n;i++){Host f=fns[i].f;if(!f){const char*m=fns[i].n;f=!strcmp(m,"bzero")?h_bzero:!strcmp(m,"__vsnprintf_chk")?h___vsnprintf_chk:!strcmp(m,"__sprintf_chk")?h___sprintf_chk:h___snprintf_chk;}int id=arm_host_add(f);tab[k].name=fns[i].n;tab[k].addr=arm_thunk(id);k++;}
+void bionic_init(void){if(tab)return;int n=LEN(fns);tab=kzalloc(sizeof(HostSym)*(n+256));int k=0;for(int i=0;i<n;i++){Host f=fns[i].f;if(!f){const char*m=fns[i].n;f=!strcmp(m,"bzero")?h_bzero:!strcmp(m,"__vsnprintf_chk")?h___vsnprintf_chk:!strcmp(m,"__sprintf_chk")?h___sprintf_chk:h___snprintf_chk;}int id=arm_host_add(f);tab[k].name=fns[i].n;tab[k].addr=arm_thunk(id);k++;}
     FILE_IN=(u64)(uintptr_t)sF;FILE_OUT=FILE_IN+152;FILE_ERR=FILE_IN+304;static u64 pin,pout,perr;pin=FILE_IN;pout=FILE_OUT;perr=FILE_ERR;
     tab[k].name="__sF";tab[k++].addr=FILE_IN;tab[k].name="stdin";tab[k++].addr=(u64)(uintptr_t)&pin;tab[k].name="stdout";tab[k++].addr=(u64)(uintptr_t)&pout;tab[k].name="stderr";tab[k++].addr=(u64)(uintptr_t)&perr;tab[k].name="__stack_chk_guard";tab[k++].addr=(u64)(uintptr_t)&stack_guard;
     tlsdesc_id=arm_host_add(h_tlsdesc);so_hostsyms=tab;so_nhost=k;}
+void bionic_add(const char*name,Host f){for(int i=0;i<so_nhost;i++)if(!strcmp(tab[i].name,name)){tab[i].addr=arm_thunk(arm_host_add(f));return;}tab[so_nhost].name=name;tab[so_nhost].addr=arm_thunk(arm_host_add(f));so_nhost++;}

@@ -9,4 +9,4 @@ void so_init(So*s);
 u64 so_sym(So*s,const char*n);u64 so_find(const char*n,So*skip);
 void so_on_missing(void(*f)(const char*));int so_missing_list(const char**out,int cap);
 Cpu*so_cpu(void);u64 so_tlsdesc_resolver(void);
-void bionic_init(void);
+void bionic_init(void);void bionic_add(const char*name,Host f);extern int(*bionic_fread_)(const char*path,u8**d,u64*n);extern int(*bionic_fwrite_)(const char*path,const u8*d,u64 n);extern int(*bionic_fdel_)(const char*path);
